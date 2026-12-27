@@ -7,8 +7,8 @@
     "rules": [
       { "capability": "fs_read", "effect": "allow" },
       { "capability": "fs_write", "match": ["tests/**"], "effect": "allow" },
-      { "capability": "shell", "match": ["npm test", "npm run test*", "npx vitest *"], "effect": "allow" },
-      { "capability": "shell", "match": ["rm -rf *", "git push*", "git reset --hard*"], "effect": "deny" }
+      { "capability": "shell", "match": ["*run.cmd npm test", "*run.cmd npm run test*", "*run.cmd npx vitest *"], "effect": "allow" },
+      { "capability": "shell", "match": ["rm -rf *", "*git push*", "*git reset --hard*"], "effect": "deny" }
     ]
   },
   "resources": [

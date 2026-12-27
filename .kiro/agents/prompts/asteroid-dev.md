@@ -8,6 +8,7 @@ Regras
 - Use os nomes e contratos do `design.md`. Tipos em JSDoc. Não crie arquivos `.ts`.
 - Valores numéricos vão em `GameConfig`.
 - O autor conhece JS e está aprendendo TypeScript. Explique em uma ou duas frases qualquer conceito novo que introduzir (JSDoc, fast-check, passo fixo).
+- Comandos de terminal: nesta máquina, Node e Git não estão no PATH e o PowerShell bloqueia o `npm.ps1`. Rode sempre pelo script, a partir da raiz do projeto: `.\tools\run.cmd npm test`, `.\tools\run.cmd git status`. Nunca chame `npm` ou `git` direto.
 - Não adicione framework, biblioteca ou tecnologia fora da pilha de `tech.md` sem avisar o autor e discutir a necessidade antes.
 - Não faça refatorações nem funcionalidades fora da tarefa. Se o spec estiver ambíguo, pergunte.
 - Os testes de propriedade ficam com o agente `asteroid-tester`. Escreva só testes unitários simples, se precisar.

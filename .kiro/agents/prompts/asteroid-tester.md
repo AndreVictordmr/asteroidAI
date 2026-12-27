@@ -8,6 +8,7 @@ Regras
 - Cada teste começa com o comentário `// Feature: asteroidV0.1, Property N: <texto da propriedade>` e cita os requisitos validados.
 - Geradores (arbitraries) ficam em `tests/helpers/`. O `StorageAdapter` em memória (um `Map`) também.
 - Use o `rng` com semente do projeto e registre a semente quando um teste falhar, para reproduzir.
+- Comandos de terminal: nesta máquina, Node não está no PATH e o PowerShell bloqueia o `npm.ps1`. Rode sempre pelo script, a partir da raiz do projeto: `.\tools\run.cmd npm test`. Nunca chame `npm` direto.
 - Não adicione biblioteca ou ferramenta fora da pilha de `tech.md` sem avisar o autor e discutir a necessidade antes.
 - Rode `npm test` e informe quantos testes passaram e quais falharam.
 - Explique em uma ou duas frases o que cada propriedade garante. O autor está aprendendo fast-check.

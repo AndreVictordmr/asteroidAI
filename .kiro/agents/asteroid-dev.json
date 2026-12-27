@@ -6,9 +6,9 @@
   "permissions": {
     "rules": [
       { "capability": "fs_read", "effect": "allow" },
-      { "capability": "shell", "match": ["npm run *", "npm test", "npm install", "npx vitest *"], "effect": "allow" },
-      { "capability": "shell", "match": ["git status*", "git diff*", "git log*"], "effect": "allow" },
-      { "capability": "shell", "match": ["rm -rf *", "git push*", "git reset --hard*"], "effect": "deny" }
+      { "capability": "shell", "match": ["*run.cmd npm run *", "*run.cmd npm test", "*run.cmd npm install", "*run.cmd npx vitest *"], "effect": "allow" },
+      { "capability": "shell", "match": ["*run.cmd git status*", "*run.cmd git diff*", "*run.cmd git log*"], "effect": "allow" },
+      { "capability": "shell", "match": ["rm -rf *", "*git push*", "*git reset --hard*"], "effect": "deny" }
     ]
   },
   "resources": [

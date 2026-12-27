@@ -14,8 +14,10 @@ Projeto: jogo estilo Asteroids com elementos de roguelite. Spec em `.kiro/specs/
 - Antes de afirmar que algo não está instalado, verifique (por exemplo, procure o programa fora do PATH).
 
 ## Comandos
-- `npm run dev`: servidor de desenvolvimento.
-- `npm test`: roda todos os testes uma vez.
+Nesta máquina, Node e Git estão fora do PATH e o PowerShell bloqueia o `npm.ps1`. Use o script `tools\run.cmd` na frente de cada comando (veja o comentário no próprio arquivo).
+- `.\tools\run.cmd npm run dev`: servidor de desenvolvimento.
+- `.\tools\run.cmd npm test`: roda todos os testes uma vez.
+- `.\tools\run.cmd git status`: estado do repositório.
 
 ## Regras de código
 - Núcleo de simulação puro: funções sem E/S, sem `Math.random`, sem `Date.now`, sem acesso a `window` ou `document`. O estado entra e um novo estado sai.
