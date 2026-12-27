@@ -1,0 +1,19 @@
+{
+  "name": "asteroid-tester",
+  "description": "Escreve e roda os testes de propriedades (fast-check) e unitários do Asteroid.",
+  "prompt": "file://./prompts/asteroid-tester.md",
+  "tools": ["read", "write", "shell"],
+  "permissions": {
+    "rules": [
+      { "capability": "fs_read", "effect": "allow" },
+      { "capability": "fs_write", "match": ["tests/**"], "effect": "allow" },
+      { "capability": "shell", "match": ["npm test", "npm run test*", "npx vitest *"], "effect": "allow" },
+      { "capability": "shell", "match": ["rm -rf *", "git push*", "git reset --hard*"], "effect": "deny" }
+    ]
+  },
+  "resources": [
+    "file://.kiro/steering/*.md",
+    "file://.kiro/specs/asteroidV0.1/requirements.md",
+    "file://.kiro/specs/asteroidV0.1/design.md"
+  ]
+}
