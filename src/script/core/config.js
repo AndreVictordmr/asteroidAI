@@ -1,0 +1,77 @@
+/**
+ * Estatísticas da nave. Os campos seguem `ShipStats` do design.
+ * @typedef {Object} ShipStats
+ * @property {number} maxSpeed Velocidade máxima (px/s).
+ * @property {number} accel Aceleração da propulsão (px/s²).
+ * @property {number} angularSpeed Velocidade de giro (rad/s).
+ * @property {number} friction Atrito sem propulsão (1/s).
+ * @property {number} projectileDamage Dano de cada projétil.
+ * @property {number} fireInterval Intervalo de recarga entre disparos (s).
+ * @property {number} projectileCount Projéteis por disparo.
+ * @property {number} piercing Quantos alvos cada projétil atravessa.
+ * @property {number} projectileSpeed Velocidade do projétil (px/s).
+ * @property {number} projectileRange Alcance máximo do projétil (px).
+ */
+
+/**
+ * @typedef {Object} GameConfig
+ * @property {{ fixedStep: number, maxFrameTime: number }} time
+ * @property {{ width: number, height: number }} arena
+ * @property {{ startHp: number, radius: number, invulnerableDuration: number, stats: ShipStats }} ship
+ * @property {{ lifetime: number }} powerUp
+ * @property {{ everyNWaves: number }} boss
+ * @property {{ optionCount: number }} upgrades
+ */
+
+/**
+ * Todos os valores numéricos do jogo ficam aqui. Os valores de balanceamento são
+ * iniciais e podem ser ajustados. Cada tarefa seguinte acrescenta suas seções.
+ * @type {GameConfig}
+ */
+export const GameConfig = deepFreeze({
+  time: {
+    // Passo fixo da simulação: 1/120 s, independente da taxa de quadros.
+    fixedStep: 1 / 120,
+    // Tempo máximo somado ao acumulador por quadro, para evitar a espiral de atraso.
+    maxFrameTime: 0.25,
+  },
+  arena: { width: 960, height: 720 },
+  ship: {
+    startHp: 3,
+    radius: 12,
+    // Requisito 4.3: invulnerabilidade de 1,5 s após sofrer dano.
+    invulnerableDuration: 1.5,
+    stats: {
+      maxSpeed: 320,
+      accel: 280,
+      angularSpeed: 4.2,
+      friction: 0.8,
+      projectileDamage: 1,
+      fireInterval: 0.25,
+      projectileCount: 1,
+      piercing: 0,
+      projectileSpeed: 520,
+      projectileRange: 480,
+    },
+  },
+  // Requisito 9.5: o power-up some após 10 s sem ser coletado.
+  powerUp: { lifetime: 10 },
+  // Requisito 8.1: chefe a cada cinco ondas.
+  boss: { everyNWaves: 5 },
+  // Requisito 6.1: três opções por seleção de melhoria.
+  upgrades: { optionCount: 3 },
+})
+
+/**
+ * Congela um objeto e todos os objetos dentro dele, para a configuração não mudar por engano.
+ * @template T
+ * @param {T} obj
+ * @returns {T}
+ */
+function deepFreeze(obj) {
+  if (obj !== null && typeof obj === 'object') {
+    Object.values(obj).forEach(deepFreeze)
+    Object.freeze(obj)
+  }
+  return obj
+}

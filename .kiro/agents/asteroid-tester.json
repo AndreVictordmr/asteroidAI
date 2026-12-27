@@ -13,6 +13,7 @@
   },
   "resources": [
     "file://.kiro/steering/*.md",
+    "file://.kiro/registro/estado.md",
     "file://.kiro/specs/asteroidV0.1/requirements.md",
     "file://.kiro/specs/asteroidV0.1/design.md"
   ]

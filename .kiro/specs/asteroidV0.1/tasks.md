@@ -6,7 +6,7 @@ Implementação em JavaScript puro com Vite, começando pelo núcleo puro (test�
 
 ## Tarefas
 
-- [ ] 1. Preparar o projeto
+- [x] 1. Preparar o projeto
   - Instalar Node.js (LTS), rodar `npm install` e confirmar que `npm test` e `npm run dev` iniciam.
   - Criar `core/vec2.js`, `core/rng.js` (gerador com semente, ex.: mulberry32) e `core/config.js` com `GameConfig`.
   - Criar `tests/helpers/` com o `StorageAdapter` em memória e o esqueleto dos arbitraries.
