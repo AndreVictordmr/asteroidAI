@@ -6,8 +6,8 @@ Leia este arquivo no início de uma sessão nova. Atualize com o comando `<regis
 
 ## Onde estamos
 - Tarefa 1 do `tasks.md` concluída. Próxima: **2.1** (`wrap` e `stepShip`), depois **2.2** (testes de propriedade 1 a 4, com o `asteroid-tester`).
-- `npm test`: 14 testes passando em 4 arquivos. `npm run build` passa.
-- Commit inicial feito (`666d953`). Mudanças da tarefa 1 e deste registro ainda sem commit.
+- `npm test`: 14 testes passando em 4 arquivos. `npm run build` passa (conferido na tarefa 1).
+- Git na `main`, árvore limpa. Commits: `666d953` (inicial), `2e281c5` (Node e Git pelo `tools/run.cmd`), `6df64d3` (registro e tarefa 1).
 
 ## O que existe
 - `src/script/core/vec2.js`: `vec2`, `add`, `sub`, `scale`, `length`. Sem `wrap` ainda.
@@ -16,7 +16,8 @@ Leia este arquivo no início de uma sessão nova. Atualize com o comando `<regis
 - `tests/helpers/`: `createMemoryStorage` e arbitraries `seedArb` e `vec2Arb`.
 - `tests/core/`: testes unitários de `vec2`, `rng` e `config`.
 - `src/asteroid.html` com canvas. `src/script/game.js` está vazio.
-- Agentes em `.kiro/agents/`: `asteroid-dev` e `asteroid-tester`. Steering em `.kiro/steering/`.
+- Agentes em `.kiro/agents/`: `asteroid-dev` e `asteroid-tester`. Steering em `.kiro/steering/` (`tech.md`, `structure.md`, `registro.md`).
+- `tools/run.cmd`: coloca Node e Git no PATH e executa o comando recebido.
 
 ## Decisões tomadas
 - Pilha: JavaScript com JSDoc, Vite, Canvas 2D, Web Audio, Vitest e fast-check. Sem Electron. Progresso em JSON no `localStorage`. O spec foi ajustado para isso.
