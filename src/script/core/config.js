@@ -11,6 +11,9 @@
  * @property {number} piercing Quantos alvos cada projétil atravessa.
  * @property {number} projectileSpeed Velocidade do projétil (px/s).
  * @property {number} projectileRange Alcance máximo do projétil (px).
+ * @property {number} dashDistance Distância total do surto do Impulso (px).
+ * @property {number} dashDuration Duração do surto (s).
+ * @property {number} dashCooldownTime Recarga do Impulso (s).
  */
 
 /**
@@ -54,6 +57,10 @@ export const GameConfig = deepFreeze({
       piercing: 0,
       projectileSpeed: 520,
       projectileRange: 480,
+      // Requisito 17: surto de 160 px em 0,15 s (~1067 px/s), recarga de 2 s.
+      dashDistance: 160,
+      dashDuration: 0.15,
+      dashCooldownTime: 2,
     },
   },
   // Requisito 9.5: o power-up some após 10 s sem ser coletado.

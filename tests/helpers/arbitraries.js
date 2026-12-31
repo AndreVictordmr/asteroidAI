@@ -127,3 +127,35 @@ export function projectileArb(arena) {
       owner: /** @type {const} */ ('ship'),
     }))
 }
+
+/** Arena enorme: o wrap nao interfere na medida da distancia do surto. */
+export const hugeArena = { width: 1e7, height: 1e7 }
+
+/**
+ * Nave com estatisticas de impulso, no centro de uma arena enorme, sem surto
+ * em andamento. A velocidade previa tem modulo <= maxSpeed.
+ */
+export const dashShipArb = fc
+  .record({
+    stats: fc.record({
+      maxSpeed: fc.double({ min: 10, max: 600, noNaN: true }),
+      accel: fc.double({ min: 1, max: 1000, noNaN: true }),
+      angularSpeed: fc.double({ min: 0.1, max: 10, noNaN: true }),
+      friction: fc.double({ min: 0, max: 5, noNaN: true }),
+      dashDistance: fc.double({ min: 10, max: 500, noNaN: true }),
+      dashDuration: fc.double({ min: 0.05, max: 1, noNaN: true }),
+      dashCooldownTime: fc.double({ min: 0.1, max: 5, noNaN: true }),
+    }),
+    angle: fc.double({ min: 0, max: Math.PI * 2, noNaN: true, maxExcluded: true }),
+    speedFrac: fc.double({ min: 0, max: 1, noNaN: true }),
+    velAngle: fc.double({ min: 0, max: Math.PI * 2, noNaN: true }),
+  })
+  .map(({ stats, angle, speedFrac, velAngle }) => {
+    const speed = speedFrac * stats.maxSpeed
+    return {
+      pos: { x: 5e6, y: 5e6 },
+      vel: { x: Math.cos(velAngle) * speed, y: Math.sin(velAngle) * speed },
+      angle,
+      stats,
+    }
+  })

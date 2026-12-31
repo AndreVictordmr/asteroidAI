@@ -63,13 +63,15 @@ export function wrap(p, arena) {
 }
 
 /**
- * Módulo positivo em [0, size). O `>=` final cobre o arredondamento de valores
- * negativos minúsculos, que somados a `size` dariam exatamente `size`.
+ * Módulo positivo em [0, size). Só soma `size` quando o resto é negativo, para que
+ * um valor já dentro da arena volte idêntico (o `%` é exato). O `>=` cobre o
+ * arredondamento de negativos minúsculos, que somados a `size` dariam `size`.
  * @param {number} v
  * @param {number} size
  * @returns {number}
  */
 function wrapAxis(v, size) {
-  const r = ((v % size) + size) % size
+  let r = v % size
+  if (r < 0) r += size
   return r >= size ? 0 : r
 }

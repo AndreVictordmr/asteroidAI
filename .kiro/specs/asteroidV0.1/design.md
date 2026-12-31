@@ -2,7 +2,7 @@
 
 ## Overview
 
-Este documento descreve o design técnico da versão 0.1 do jogo estilo Asteroids com elementos de roguelite. O jogo é desktop (Windows), 2D, para um jogador, com teclado como entrada principal.
+Este documento descreve o design técnico da versão 0.1 do jogo estilo Asteroids com elementos de roguelite. O jogo roda no navegador, 2D, para um jogador, com teclado, controle (Gamepad API) ou toque como entrada.
 
 ### Decisões principais
 
@@ -35,7 +35,7 @@ graph TD
         EL[Navegador: janela, teclado, localStorage]
     end
     subgraph Adaptadores
-        IN[InputAdapter: teclado e mouse]
+        IN[InputAdapter: teclado, controle e toque]
         RN[Renderer: Canvas 2D]
         AU[AudioPlayer: Web Audio]
         FS[StorageAdapter: leitura e escrita no localStorage]
@@ -152,7 +152,8 @@ Regras de `stepShip`:
 - Limite: se `|v| > maxSpeed`, `v = v / |v| * maxSpeed` (1.4).
 - Posição: `p = wrap(p + v * dt)` (1.5).
 - Impulso (17): `dash` com `dashTimer <= 0` e `dashCooldown <= 0` inicia o surto: `dashTimer = dashDuration`, `dashCooldown = dashCooldownTime`, `dashDir = (cos(angle), sin(angle))`. Durante o surto, `v = dashDir * (dashDistance / dashDuration)`, sem limite de `maxSpeed` e sem atrito. No fim do surto, `v` é limitada a `maxSpeed`. `dashCooldown` diminui a cada passo, em surto ou não.
-- Campos ausentes de impulso (`dashTimer`, `dashCooldown`) valem zero, para manter compatibilidade com os testes das propriedades 1 a 4.
+- Campos ausentes de impulso (`dashTimer`, `dashCooldown`) valem zero, para manter compatibilidade com os testes das propriedades 1 a 4. `dash` ausente vale falso. Sem `dashDistance` ou `dashDuration` (ou com valor zero), o impulso não ocorre.
+- O último passo do surto move a nave só pelo tempo restante (`min(dt, dashTimer)`), para a distância total ser exatamente `dashDistance` mesmo quando `dt` não divide `dashDuration`. O limite a `maxSpeed` vale para a velocidade guardada no fim desse passo.
 ### Simulation
 
 ```ts
@@ -395,6 +396,26 @@ Comportamento de `load`:
 - `save` grava o JSON completo em uma única chamada de `write`. O `localStorage` não deixa gravação parcial, então não há arquivo temporário.
 
 O `StorageAdapter` de produção envolve `window.localStorage`. Os testes usam uma implementação em memória (um `Map`). Se `write` lançar erro (cota cheia, modo privado), a interface mostra um aviso e o jogo continua.
+
+### Configuração de jogo, entrada e tela
+
+```ts
+type InputKind = 'keyboard' | 'gamepad' | 'touch'
+interface GameSettings {
+  version: 1
+  volume: { sfx: number; music: number }          // 0..1
+  screen: { minScale: number; maxScale: number }  // escala do canvas em relação à Arena lógica
+  input: 'auto' | InputKind                         // 'auto' usa a detecção
+}
+function detectInput(env: { hasTouch: boolean; gamepads: number }): InputKind   // gamepad > touch > keyboard
+function fitScale(win: { width: number; height: number }, arena: { width: number; height: number }, s: GameSettings['screen']): number
+function parseSettings(text: string, defaults: GameSettings): GameSettings       // campo inválido volta ao padrão
+```
+
+- Os valores padrão ficam em `src/assets/conf/settings.json`, importado pelo `game.js`. As escolhas do Jogador ficam no `localStorage`, na chave `asteroid.settings` (25.5).
+- `detectInput`, `fitScale` e `parseSettings` são puras e ficam em `app/settings.js`. O `InputAdapter` lê teclado, Gamepad API (`navigator.getGamepads`, eventos `gamepadconnected` e `gamepaddisconnected`) e toque, e produz o mesmo `ShipInput` (25.2, 25.4).
+- No toque, o `Renderer` desenha os controles na tela: giro à esquerda e à direita, propulsão, disparo, impulso e pausa (25.3).
+- `fitScale = clamp(min(win.width / arena.width, win.height / arena.height), minScale, maxScale)`. A Arena lógica não muda, só o tamanho exibido (26.1 a 26.3). Abaixo do mínimo, a página mostra aviso para girar o aparelho (26.4).
 
 ### Renderer, HUD e Áudio
 

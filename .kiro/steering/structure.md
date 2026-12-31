@@ -5,6 +5,8 @@ src/
   asteroid.html          página do jogo (canvas)
   assets/
     img/                 somente imagens usadas no jogo. Caminho no HTML e no código: `./assets/img/<arquivo>` (relativo a `src/`)
+    aud/                 sons e música do jogo
+    conf/                configuração de jogo do jogador (volume, tela, controles): valores padrão
   script/
     game.js              ponto de entrada: liga adaptadores, laço e telas
     core/                núcleo puro, sem E/S
@@ -30,6 +32,7 @@ src/
       loop.js            GameLoop com passo fixo
       screens.js         máquina de estados das telas
       save.js            SaveSystem
+      settings.js        configuração de jogo: detectInput, fitScale, parseSettings
     adapters/            bordas com o navegador
       input.js           teclado
       renderer.js        Canvas 2D, HUD

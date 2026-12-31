@@ -8,7 +8,7 @@ Este documento descreve a versão 0.1 de um jogo no estilo Asteroids com element
 
 A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite de tiro e algumas outras coisas"). As premissas abaixo foram adotadas e devem ser confirmadas ou corrigidas pelo usuário:
 
-- **Plataforma**: jogo que roda no navegador de um computador desktop, jogado com teclado, com mouse opcional para a navegação de menus.
+- **Plataforma**: jogo que roda no navegador, no computador (teclado ou controle/joystick) e no celular (toque). Mouse opcional para a navegação de menus.
 - **Tecnologia**: JavaScript puro com Vite, sem framework de jogo. Detalhes na fase de design.
 - **Armazenamento**: o progresso permanente fica no armazenamento local do navegador (`localStorage`), em formato JSON.
 - **Estilo visual**: 2D vista de cima, com gráficos simples (formas vetoriais ou pixel art). Arte final está fora do escopo da v0.1.
@@ -53,7 +53,8 @@ A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite
 - **Impulso**: ação da Nave que a lança para a frente por distância curta em alta velocidade, usada para escapar de perigo.
 - **Categoria_de_Build**: agrupamento das Melhorias_de_Partida: Tiro, Aceleração, Impulso e Ajuda. O Escudo é subcategoria de Ajuda.
 - **Dificuldade**: nível de um Nó_de_Combate que define tipos de Inimigo, quantidades e número de Ondas.
-- **Drone**: auxiliar da Nave, obtido por Melhoria_de_Partida, que a segue e dispara.
+- **Drone**: auxiliar da Nave, obtido por Melhoria_de_Partida, que a segue e dispara.
+- **Configuração_de_Jogo**: preferências do Jogador (volume, tamanho mínimo e máximo de tela, tipo de entrada). Os padrões ficam em `src/assets/conf/`.
 - **Raridade**: nível de raridade de uma Melhoria_de_Partida, que influencia o sorteio e o custo.
 - **Estoque**: conjunto de até seis Melhorias_de_Partida à venda em um Nó_de_Loja.
 - **Modificação**: Melhoria_de_Partida que muda o comportamento da Nave: os Adjetivos e as Modificações de subcategoria de Ajuda (drones e escudo). Depois de instalada, só um Nó_de_Evento específico a remove ou troca. O valor dela pode ser melhorado por Melhorias_de_Atributo.
@@ -373,3 +374,26 @@ A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite
 3. THE Modelo_de_Nave não padrão SHALL ter pelo menos um benefício e pelo menos um problema, expressos como valores iniciais ou Tetos_de_Atributo melhores e piores que os do modelo padrão.
 4. WHEN o Jogador inicia uma Partida, THE Jogo SHALL permitir escolher entre os Modelos_de_Nave liberados.
 5. WHILE uma Partida está em andamento, THE Jogo SHALL manter todo atributo da Nave menor ou igual ao seu Teto_de_Atributo.
+
+### Requirement 25: Dispositivo de entrada
+
+**User Story:** Como jogador, quero que o jogo reconheça como estou jogando, para usar teclado, controle ou celular.
+
+#### Acceptance Criteria
+
+1. WHEN o Jogo é iniciado, THE Jogo SHALL detectar o tipo de entrada disponível: teclado, controle (joystick) ou toque (celular).
+2. WHEN um controle é conectado ou desconectado durante o jogo, THE Jogo SHALL atualizar o tipo de entrada ativo sem reiniciar.
+3. WHILE o tipo de entrada ativo é toque, THE Jogo SHALL exibir controles na tela para girar, propulsão, disparo, Impulso e pausa.
+4. THE Jogo SHALL converter teclado, controle e toque para o mesmo comando da Nave (girar, propulsão, disparo, Impulso), de modo que a simulação não dependa do dispositivo.
+5. THE Jogo SHALL guardar a Configuração_de_Jogo com os valores padrão definidos em `src/assets/conf/` e as escolhas do Jogador no armazenamento local.
+
+### Requirement 26: Tela
+
+**User Story:** Como jogador, quero que a tela se ajuste ao meu aparelho, para jogar também no celular.
+
+#### Acceptance Criteria
+
+1. THE Jogo SHALL ajustar o tamanho exibido da Arena à janela do navegador, mantendo a proporção, entre um tamanho mínimo e um máximo definidos na Configuração_de_Jogo.
+2. WHEN a janela muda de tamanho ou o aparelho gira, THE Jogo SHALL recalcular o tamanho exibido dentro do mínimo e do máximo.
+3. THE Jogo SHALL manter o tamanho lógico da Arena usado pela simulação, de modo que o ajuste de tela não altere a jogabilidade.
+4. IF a janela é menor que o tamanho mínimo, THEN THE Jogo SHALL exibir a Arena no tamanho mínimo com rolagem ou aviso para girar o aparelho.

@@ -12,6 +12,7 @@ import { add, scale, length, wrap } from './vec2.js'
  * @property {-1 | 0 | 1} turn
  * @property {boolean} thrust
  * @property {boolean} fire
+ * @property {boolean} [dash] Impulso (17). Ausente vale false.
  */
 
 /**
@@ -22,6 +23,9 @@ import { add, scale, length, wrap } from './vec2.js'
  * @property {Vec2} vel
  * @property {number} angle Radianos, em [0, 2π).
  * @property {ShipStats} stats
+ * @property {number} [dashTimer] Tempo restante do surto (s). Ausente vale 0.
+ * @property {number} [dashCooldown] Recarga restante do Impulso (s). Ausente vale 0.
+ * @property {Vec2} [dashDir] Direção do surto em andamento.
  */
 
 /**
@@ -50,24 +54,60 @@ export function stepShip(ship, input, cfg, dt) {
   if (angle < 0) angle += TWO_PI
   if (angle >= TWO_PI) angle = 0
 
+  // 17: Impulso. Campos ausentes valem 0; sem os stats de impulso ele nunca ocorre.
+  const dashDistance = stats.dashDistance ?? 0
+  const dashDuration = stats.dashDuration ?? 0
+  let dashTimer = ship.dashTimer ?? 0
+  let dashCooldown = ship.dashCooldown ?? 0
+  let dashDir = ship.dashDir ?? { x: 0, y: 0 }
+
+  // 17.1 e 17.3: só inicia fora de surto e com a recarga zerada; senão o comando é ignorado.
+  if (input.dash && dashTimer <= 0 && dashCooldown <= 0 && dashDistance > 0 && dashDuration > 0) {
+    dashTimer = dashDuration
+    dashCooldown = stats.dashCooldownTime ?? 0
+    dashDir = { x: Math.cos(angle), y: Math.sin(angle) }
+  }
+  // A recarga diminui a cada passo, em surto ou não, sem ficar negativa.
+  dashCooldown = Math.max(0, dashCooldown - dt)
+
   let vel = ship.vel
-  if (input.thrust) {
-    // 1.2: acelera na direção apontada.
-    vel = add(vel, scale({ x: Math.cos(angle), y: Math.sin(angle) }, stats.accel * dt))
+  let moveTime = dt
+  // Velocidade usada para mover neste passo (no último passo do surto, ainda a do surto).
+  let moveVel = vel
+
+  if (dashTimer > 0) {
+    // Surto: velocidade fixa, sem atrito e sem limite de maxSpeed. O último passo
+    // usa só o tempo restante, para a distância total ser exatamente dashDistance.
+    moveTime = Math.min(dt, dashTimer)
+    vel = scale(dashDir, dashDistance / dashDuration)
+    moveVel = vel
+    dashTimer -= moveTime
+    if (dashTimer <= 0) {
+      dashTimer = 0
+      // 17.2: ao fim do surto, volta ao limite de velocidade normal.
+      const s = length(vel)
+      if (s > stats.maxSpeed) vel = scale(vel, stats.maxSpeed / s)
+    }
   } else {
-    // 1.3: sem propulsão, o atrito reduz a velocidade aos poucos.
-    vel = scale(vel, Math.max(0, 1 - stats.friction * dt))
+    if (input.thrust) {
+      // 1.2: acelera na direção apontada.
+      vel = add(vel, scale({ x: Math.cos(angle), y: Math.sin(angle) }, stats.accel * dt))
+    } else {
+      // 1.3: sem propulsão, o atrito reduz a velocidade aos poucos.
+      vel = scale(vel, Math.max(0, 1 - stats.friction * dt))
+    }
+    // 1.4: limite do módulo da velocidade.
+    const speed = length(vel)
+    if (speed > stats.maxSpeed) vel = scale(vel, stats.maxSpeed / speed)
+    moveVel = vel
   }
 
-  // 1.4: limite do módulo da velocidade.
-  const speed = length(vel)
-  if (speed > stats.maxSpeed) vel = scale(vel, stats.maxSpeed / speed)
-
   // 1.5: posição com wrap, velocidade preservada.
-  const pos = wrap(add(ship.pos, scale(vel, dt)), cfg.arena)
+  const pos = wrap(add(ship.pos, scale(moveVel, moveTime)), cfg.arena)
 
-  return { ...ship, angle, vel, pos }
+  return { ...ship, angle, vel, pos, dashTimer, dashCooldown, dashDir }
 }
+
 /**
  * Projétil, como no design. `traveled` é a distância já percorrida.
  * @typedef {Object} Projectile

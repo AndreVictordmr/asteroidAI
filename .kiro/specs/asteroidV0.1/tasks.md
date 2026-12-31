@@ -14,14 +14,14 @@ A partida é uma corrida por um mapa de nós (combate, evento, loja, mini chefe 
   - Criar `tests/helpers/` com o `StorageAdapter` em memória e o esqueleto dos arbitraries.
   - _Requisitos: 16.3_
 
-- [ ] 2. Física e controle da nave
+- [x] 2. Física e controle da nave
   - [x] 2.1 Implementar `wrap` e `stepShip` (rotação, propulsão, atrito, limite de velocidade)
     - _Requisitos: 1.1, 1.2, 1.3, 1.4, 1.5_
   - [x] 2.2 Testes de propriedade: Properties 1, 2, 3 e 4
     - _Requisitos: 1.1 a 1.5, 2.5, 3.5_
-  - [ ] 2.3 Acrescentar o Impulso ao `stepShip` (`dash` na entrada, `dashTimer`, `dashCooldown`, `dashDir`; campos ausentes valem zero) e os valores em `GameConfig`
+  - [x] 2.3 Acrescentar o Impulso ao `stepShip` (`dash` na entrada, `dashTimer`, `dashCooldown`, `dashDir`; campos ausentes valem zero) e os valores em `GameConfig`
     - _Requisitos: 17.1, 17.2, 17.3, 17.4_
-  - [ ] 2.4 Testes de propriedade: Property 33
+  - [x] 2.4 Testes de propriedade: Property 33
     - _Requisitos: 17.1, 17.2, 17.3_
 
 - [ ] 3. Disparo e projéteis
@@ -111,6 +111,12 @@ A partida é uma corrida por um mapa de nós (combate, evento, loja, mini chefe 
     - _Requisitos: 6.7, 10.4, 11.1, 13.1_
   - [ ] 14.4 `AudioPlayer` com Web Audio, controle de volume no menu e música em repetição
     - _Requisitos: 15.1, 15.4, 15.5_
+  - [ ] 14.5 Configuração de jogo: `settings.json` em `src/assets/conf/`, `app/settings.js` (`detectInput`, `fitScale`, `parseSettings`), gravação em `asteroid.settings`
+    - _Requisitos: 25.1, 25.5, 26.1 a 26.4_
+  - [ ] 14.6 `InputAdapter` com controle (Gamepad API) e toque, controles na tela em modo toque, escala do canvas ao redimensionar
+    - _Requisitos: 25.2, 25.3, 25.4, 26.2_
+  - [ ] 14.7 Testes unitários de `detectInput`, `fitScale` e `parseSettings`
+    - _Requisitos: 25.1, 25.5, 26.1, 26.3_
 
 - [ ] 15. Verificação final
   - Teste de carga com 100 entidades (16.1) e teste de latência de entrada (16.2).
