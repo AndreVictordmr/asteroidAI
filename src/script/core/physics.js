@@ -137,6 +137,9 @@ export function stepShip(ship, input, cfg, dt) {
  * @property {number[]} [hitIds] Ids de alvos ja atingidos ao atravessar (evita acertar o mesmo alvo a cada passo). Ausente vale [].
  * @property {number} [blastDamage] Esfera: dano em area ao acertar um alvo (22.3). Ausente vale 0 (tiro comum).
  * @property {number} [blastRadius] Esfera: raio da explosao (px). Ausente vale 0.
+ * @property {number} [turnRate] Tiro inimigo teleguiado: rad/s que a velocidade pode girar rumo a nave (Atirador Elite).
+ * @property {number} [fuse] Bomba inimiga: segundos ate explodir em destrocos.
+ * @property {{ count: number, speed: number, range: number, damage: number }} [debris] Destrocos da bomba.
  * @property {'ship' | 'enemy' | 'drone'} owner
  * @property {'shot' | 'rapid' | 'sphere' | 'bounce' | 'pierce' | 'multi'} [look] Aparência do tiro da nave (só desenho): ausente vale 'shot'.
  */

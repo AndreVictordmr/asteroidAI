@@ -26,7 +26,7 @@ A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite
 - **Asteroide**: objeto destrutível que se move pela Arena e se divide em fragmentos menores quando destruído.
 - **Fragmento**: Asteroide menor gerado pela destruição de um Asteroide maior.
 - **Inimigo**: entidade hostil que não é um Asteroide e que ataca a Nave.
-- **Chefe**: Inimigo especial com mais pontos de vida e padrões de ataque próprios, que aparece em Nós de chefe e de mini chefe.
+- **Chefe**: Inimigo especial com mais pontos de vida e padrões de ataque próprios, que aparece em Nós de chefe e de mini chefe. Há três chefes (Scouter Master, Attacker e Nave Mãe), com três etapas cada, e dois mini chefes (Batedor Elite e Atirador Elite), que são variações dos Inimigos comuns.
 - **Projétil**: objeto disparado pela Nave ou por um Inimigo que causa dano ao colidir.
 - **Partida**: uma tentativa completa, do início até a destruição da Nave ou a conclusão da condição de vitória.
 - **Onda**: grupo finito de Asteroides e Inimigos gerados em sequência; a Onda termina quando todos são destruídos. Um Nó_de_Combate tem de uma a cinco Ondas.
@@ -176,10 +176,11 @@ A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite
 
 #### Acceptance Criteria
 
-1. WHEN o Jogador entra em um Nó_de_Chefe ou Nó_de_Mini_Chefe, THE Gerador_de_Ondas SHALL gerar um Chefe nesse nó, sendo o Chefe do Nó_de_Mini_Chefe mais fraco que o do Nó_de_Chefe.
-2. THE Chefe SHALL usar pelo menos dois padrões de ataque distintos.
+1. WHEN o Jogador entra em um Nó_de_Chefe ou Nó_de_Mini_Chefe, THE Gerador_de_Ondas SHALL gerar um Chefe nesse nó, sendo o Chefe do Nó_de_Mini_Chefe mais fraco que o do Nó_de_Chefe. O perfil é sorteado na geração do Mapa e guardado no nó: um dos três chefes no Nó_de_Chefe e um dos dois mini chefes no Nó_de_Mini_Chefe.
+2. THE Chefe SHALL usar pelo menos dois padrões de ataque distintos. Cada um dos três chefes SHALL ter três etapas, escolhidas pela faixa de Pontos_de_Vida (100% a 66%, 66% a 33% e 33% a 0%), cada etapa com um padrão próprio. Os mini chefes SHALL ser variações dos Inimigos comuns (Batedor Elite: investida com aviso, onda ao fim e atração da Nave; Atirador Elite: tiro meio teleguiado e tiros normais que não somem por alcance curto, desvia dos tiros da Nave). Os projéteis atravessam as bordas da Arena como os demais.
 3. WHILE um Chefe está ativo, THE Jogo SHALL exibir a barra de Pontos_de_Vida do Chefe.
 4. WHEN os Pontos_de_Vida do Chefe chegam a zero, THE Jogo SHALL concluir o nó, conceder Moeda adicional definida por configuração e a Recompensa_de_Combate. WHEN o Chefe derrotado é o do Nó_de_Chefe, THE Jogo SHALL encerrar a Partida com vitória.
+5. WHILE um Chefe está escondido (Scouter Master na etapa 1 e Nave Mãe na etapa 3), THE Chefe SHALL ficar invulnerável e sem colisão com a Nave e com Projéteis.
 
 ### Requirement 9: Power-ups temporários (removido)
 

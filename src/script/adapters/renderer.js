@@ -59,7 +59,11 @@ export function createRenderer(canvas, cfg, assets = null) {
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(angle)
-    ctx.drawImage(img, -size / 2, -size / 2, size, size)
+    // Mantém a proporção da imagem: o maior lado vale `size`.
+    const k = size / Math.max(img.naturalWidth || 1, img.naturalHeight || 1)
+    const w = (img.naturalWidth || size) * k
+    const h = (img.naturalHeight || size) * k
+    ctx.drawImage(img, -w / 2, -h / 2, w, h)
     ctx.restore()
     return true
   }
@@ -82,17 +86,29 @@ export function createRenderer(canvas, cfg, assets = null) {
       ctx.lineWidth = 2
       // Chama do propulsor (laranja) ou do Impulso (azul, mais longa).
       if (inDash || input.thrust) {
-        ctx.beginPath()
-        ctx.moveTo(-r * 0.8, -r * 0.4)
-        ctx.lineTo(-r * (inDash ? 2.6 : 1.6), 0)
-        ctx.lineTo(-r * 0.8, r * 0.4)
-        ctx.strokeStyle = inDash ? '#6cf' : '#f93'
-        ctx.stroke()
+        const fl = assets?.sheet?.('flame')
+        if (fl) {
+          // Folha de animação da chama (desenhada atrás da nave, trilha para a esquerda).
+          const fw = fl.img.naturalWidth / fl.frames
+          const frame = Math.floor((performance.now() / 1000) * fl.fps) % fl.frames
+          const size = r * (inDash ? 3.2 : 2.2)
+          ctx.drawImage(fl.img, frame * fw, 0, fw, fl.img.naturalHeight, -r * 0.8 - size, -size / 2 * (fl.img.naturalHeight / fw), size, size * (fl.img.naturalHeight / fw))
+        } else {
+          ctx.beginPath()
+          ctx.moveTo(-r * 0.8, -r * 0.4)
+          ctx.lineTo(-r * (inDash ? 2.6 : 1.6), 0)
+          ctx.lineTo(-r * 0.8, r * 0.4)
+          ctx.strokeStyle = inDash ? '#6cf' : '#f93'
+          ctx.stroke()
+        }
       }
       // Corpo: sprite se existir; senão triângulo com a ponta na direção do ângulo.
       const img = assets?.get('ship')
       if (img) {
-        ctx.drawImage(img, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6)
+        const k = (r * 2.6) / Math.max(img.naturalWidth || 1, img.naturalHeight || 1)
+        const w = (img.naturalWidth || r * 2.6) * k
+        const h = (img.naturalHeight || r * 2.6) * k
+        ctx.drawImage(img, -w / 2, -h / 2, w, h)
         ctx.restore()
         return
       }
@@ -125,11 +141,11 @@ export function createRenderer(canvas, cfg, assets = null) {
 
   /** Cor e forma de cada tipo de tiro da nave (aparência por modificação). */
   const LOOKS = {
-    shot: { color: '#ff6', len: 9, w: 2.5 },
-    rapid: { color: '#fc4', len: 5, w: 1.5 },
-    multi: { color: '#f94', len: 8, w: 2.5 },
-    pierce: { color: '#9f6', len: 14, w: 2 },
-    bounce: { color: '#6cf', len: 8, w: 3 },
+    shot: { color: '#ff3', len: 10, w: 2.5 },
+    rapid: { color: '#ff3', len: 0, w: 0 }, // metralhadora: pontos amarelos (desenhado à parte)
+    multi: { color: '#ff3', len: 10, w: 2.5 },
+    pierce: { color: '#4f4', len: 12, w: 2.5 },
+    bounce: { color: '#f33', len: 10, w: 2.5 },
   }
 
   /** @param {GameState} state */
@@ -138,6 +154,27 @@ export function createRenderer(canvas, cfg, assets = null) {
     for (const p of state.projectiles) {
       const { x, y } = p.pos
       if (p.owner === 'enemy') {
+        if ((p.fuse ?? 0) > 0) {
+          // Bomba: laranja e pulsando até explodir.
+          ctx.fillStyle = '#f93'
+          ctx.beginPath()
+          ctx.arc(x, y, 7 + Math.sin(performance.now() / 80) * 1.5, 0, Math.PI * 2)
+          ctx.fill()
+          continue
+        }
+        if ((p.turnRate ?? 0) > 0) {
+          // Tiro teleguiado: magenta com anel.
+          ctx.fillStyle = '#f4d'
+          ctx.beginPath()
+          ctx.arc(x, y, 4.5, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.strokeStyle = 'rgba(255, 68, 221, 0.5)'
+          ctx.lineWidth = 1
+          ctx.beginPath()
+          ctx.arc(x, y, 8, 0, Math.PI * 2)
+          ctx.stroke()
+          continue
+        }
         ctx.fillStyle = '#f55'
         ctx.beginPath()
         ctx.arc(x, y, 3.5, 0, Math.PI * 2)
@@ -152,23 +189,26 @@ export function createRenderer(canvas, cfg, assets = null) {
         continue
       }
       if ((p.blastDamage ?? 0) > 0) {
-        // Esfera: miolo cheio com anel do raio da explosão.
-        ctx.fillStyle = '#f6f'
+        // Esfera: círculo roxo.
+        ctx.fillStyle = '#a3f'
         ctx.beginPath()
-        ctx.arc(x, y, 6, 0, Math.PI * 2)
+        ctx.arc(x, y, 7, 0, Math.PI * 2)
         ctx.fill()
-        ctx.strokeStyle = 'rgba(255, 102, 255, 0.4)'
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        ctx.arc(x, y, 11, 0, Math.PI * 2)
-        ctx.stroke()
         continue
       }
-      // Demais tiros: traço na direção do movimento.
       const look = LOOKS[/** @type {keyof typeof LOOKS} */ (p.look ?? 'shot')] ?? LOOKS.shot
       const speed = Math.hypot(p.vel.x, p.vel.y) || 1
       const dx = (p.vel.x / speed) * look.len
       const dy = (p.vel.y / speed) * look.len
+      if (p.look === 'rapid') {
+        // Metralhadora: pontos amarelos.
+        ctx.fillStyle = look.color
+        ctx.beginPath()
+        ctx.arc(x, y, 2.2, 0, Math.PI * 2)
+        ctx.fill()
+        continue
+      }
+      // Demais tiros: traço na direção do movimento.
       ctx.strokeStyle = look.color
       ctx.lineWidth = look.w
       ctx.beginPath()
@@ -214,34 +254,92 @@ export function createRenderer(canvas, cfg, assets = null) {
     }
   }
 
+  /** Cor do chefe pelo perfil (chefes em tons quentes, mini chefes mais claros). */
+  const BOSS_COLOR = { scouterMaster: '#f33', attacker: '#f93', motherShip: '#c4f', eliteHunter: '#fa3', eliteShooter: '#d6f' }
+
+  /**
+   * Forma de vetor de cada perfil de chefe, centrada em (x, y) com raio r (a falta de sprite).
+   * @param {string} profile @param {number} x @param {number} y @param {number} r @param {number} angle
+   */
+  function bossShape(profile, x, y, r, angle) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.beginPath()
+    if (profile === 'scouterMaster') {
+      // Hexágono, como no esboço.
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r)
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+      }
+      ctx.closePath()
+    } else if (profile === 'attacker') {
+      // Losango com um cano em cada ponta.
+      ctx.moveTo(0, -r)
+      ctx.lineTo(r, 0)
+      ctx.lineTo(0, r)
+      ctx.lineTo(-r, 0)
+      ctx.closePath()
+      for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+        ctx.moveTo(dx * r, dy * r)
+        ctx.lineTo(dx * r * 1.3, dy * r * 1.3)
+      }
+    } else if (profile === 'motherShip') {
+      // Casco largo: semicírculo voltado para o centro da arena.
+      ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2)
+      ctx.closePath()
+      ctx.moveTo(-r * 0.4, -r * 0.5)
+      ctx.lineTo(-r * 0.4, r * 0.5)
+    } else if (profile === 'eliteHunter') {
+      // "V" do batedor, em tamanho de chefe, apontando para onde se move.
+      ctx.rotate(angle)
+      ctx.moveTo(-r, -r)
+      ctx.lineTo(r, 0)
+      ctx.lineTo(-r, r)
+      ctx.lineTo(-r * 0.3, 0)
+      ctx.closePath()
+    } else {
+      // Atirador elite: triângulo com cano, apontando para onde se move.
+      ctx.rotate(angle)
+      ctx.moveTo(r, 0)
+      ctx.lineTo(-r, -r * 0.8)
+      ctx.lineTo(-r, r * 0.8)
+      ctx.closePath()
+      ctx.moveTo(r, 0)
+      ctx.lineTo(r * 1.6, 0)
+    }
+    ctx.stroke()
+    ctx.restore()
+  }
+
   /** @param {GameState} state */
   function drawBoss(state) {
     const b = state.boss
     if (!b) return
-    const r = cfg.bosses[b.profile].radius
+    const def = cfg.bosses[b.profile]
+    const r = def.radius
+    const color = /** @type {Record<string, string>} */ (BOSS_COLOR)[b.profile] ?? '#f33'
     ctx.lineWidth = 3
-    ctx.strokeStyle = b.profile === 'boss' ? '#f33' : '#fa3'
+    ctx.strokeStyle = color
+    // Chefe escondido (aparece e some): quase invisível e sem colisão.
+    ctx.globalAlpha = b.hidden ? 0.12 : 1
+    const angle = Math.atan2(b.vel?.y ?? 0, b.vel?.x ?? 1)
     eachWrapCopy(b.pos, r, (x, y) => {
-      if (sprite(b.profile, x, y, r * 2.2)) return
-      // Hexágono.
-      ctx.beginPath()
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2
-        const px = x + Math.cos(a) * r
-        const py = y + Math.sin(a) * r
-        if (i === 0) ctx.moveTo(px, py)
-        else ctx.lineTo(px, py)
-      }
-      ctx.closePath()
-      ctx.stroke()
+      if (sprite(b.profile, x, y, r * 2.2, def.tier === 'miniBoss' ? angle : 0)) return
+      bossShape(b.profile, x, y, r, angle)
     })
-    // 8.3: barra de vida do chefe no topo.
+    ctx.globalAlpha = 1
+    // 8.3: barra de vida do chefe, com o nome e a etapa.
     const w = width * 0.5
     const x0 = (width - w) / 2
     ctx.fillStyle = '#333'
     ctx.fillRect(x0, height - 24, w, 10)
-    ctx.fillStyle = ctx.strokeStyle
+    ctx.fillStyle = color
     ctx.fillRect(x0, height - 24, w * Math.max(0, b.hp / b.maxHp), 10)
+    ctx.font = '12px monospace'
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#cde'
+    ctx.fillText(`${def.name ?? b.profile}${def.tier === 'boss' ? `  etapa ${b.stage ?? 1}/3` : ''}`, width / 2, height - 30)
   }
 
   /** @param {View} view */
@@ -331,8 +429,15 @@ export function createRenderer(canvas, cfg, assets = null) {
   const particles = []
   let lastDraw = 0
 
-  /** Explosão de partículas (só visual). @param {Vec2} at @param {'asteroid' | 'enemy' | 'boss'} source */
+  /** @type {Array<{ x: number, y: number, t: number, size: number }>} */
+  const blasts = []
+
+  /** Explosão (só visual): folha de animação se existir, senão partículas. @param {Vec2} at @param {'asteroid' | 'enemy' | 'boss'} source */
   function burst(at, source) {
+    if (assets?.sheet?.('explosion')) {
+      blasts.push({ x: at.x, y: at.y, t: 0, size: source === 'boss' ? 220 : source === 'enemy' ? 80 : 60 })
+      return
+    }
     const n = source === 'boss' ? 60 : source === 'enemy' ? 22 : 14
     const color = source === 'enemy' ? '#f84' : source === 'boss' ? '#f55' : '#ccd'
     for (let i = 0; i < n; i++) {
@@ -346,6 +451,21 @@ export function createRenderer(canvas, cfg, assets = null) {
     const now = performance.now()
     const dt = lastDraw ? Math.min(0.05, (now - lastDraw) / 1000) : 0
     lastDraw = now
+    const sheet = assets?.sheet?.('explosion')
+    if (sheet) {
+      const fw = sheet.img.naturalWidth / sheet.frames
+      for (let i = blasts.length - 1; i >= 0; i--) {
+        const b = blasts[i]
+        b.t += dt
+        const frame = Math.floor(b.t * sheet.fps)
+        if (frame >= sheet.frames) {
+          blasts.splice(i, 1)
+          continue
+        }
+        const h = b.size * (sheet.img.naturalHeight / fw)
+        ctx.drawImage(sheet.img, frame * fw, 0, fw, sheet.img.naturalHeight, b.x - b.size / 2, b.y - h / 2, b.size, h)
+      }
+    }
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]
       p.life -= dt
@@ -418,6 +538,12 @@ export function createRenderer(canvas, cfg, assets = null) {
       ctx.font = 'bold 16px monospace'
       ctx.fillStyle = off ? '#778' : on ? '#ff6' : '#fff'
       ctx.fillText(c.title, x + 10, y + 22)
+      // Ícone opcional (arquivo icon_<id>.png), no canto superior direito do cartão.
+      const icon = c.icon ? assets?.get(c.icon) : null
+      if (icon) {
+        const k = 40 / Math.max(icon.naturalWidth || 1, icon.naturalHeight || 1)
+        ctx.drawImage(icon, x + CARD_W - 10 - icon.naturalWidth * k, y + 8, icon.naturalWidth * k, icon.naturalHeight * k)
+      }
       ctx.font = '11px monospace'
       ctx.fillStyle = off ? '#667' : color
       ctx.fillText(c.tag, x + 10, y + 40)

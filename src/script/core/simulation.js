@@ -1,7 +1,7 @@
 import { GameConfig } from './config.js'
 import { stepShip, fireShip, stepProjectile } from './physics.js'
 import { detectCollisions, resolveCollisions } from './collision.js'
-import { stepEnemy, stepBoss } from './enemies.js'
+import { stepEnemy, stepBoss, stepEnemyProjectile } from './enemies.js'
 import { syncDrones, stepDrones, syncGuards, stepGuards, isGuard } from './drones.js'
 import { generate, difficultySpec, spawnAsteroid, spawnEnemy } from './waves.js'
 import { add, scale, wrap } from './vec2.js'
@@ -39,6 +39,11 @@ export function stepCombat(state, input, dt, rng, cfg = GameConfig) {
   /** @type {Projectile[]} */
   const projectiles = []
   for (const p of state.projectiles) {
+    // Tiros inimigos especiais (teleguiado do Atirador Elite, bomba do Attacker) tem passo proprio.
+    if (p.owner === 'enemy' && ((p.turnRate ?? 0) > 0 || p.fuse !== undefined)) {
+      projectiles.push(...stepEnemyProjectile(p, ship, cfg, dt))
+      continue
+    }
     const next = stepProjectile(p, cfg, dt)
     if (next) projectiles.push(next)
   }
@@ -54,24 +59,42 @@ export function stepCombat(state, input, dt, rng, cfg = GameConfig) {
     return r.enemy
   })
   let boss = state.boss ?? null
+  let nextId = state.nextId
+  /** @type {typeof enemies} */
+  const summoned = []
+  let pulled = ship
   if (boss) {
-    const r = stepBoss(boss, ship, cfg, dt)
+    // Contexto do chefe: cacadores vivos (teto da Nave Mae) e tiros da nave (desvio do Atirador Elite).
+    const hunters = enemies.filter((e) => e.kind === 'hunter').length
+    const r = stepBoss(boss, ship, cfg, dt, { rng, hunters, projectiles })
     enemyShots.push(...r.shots)
     boss = r.boss
+    for (const sp of r.spawns) {
+      summoned.push({ id: nextId++, kind: sp.kind, pos: sp.pos, vel: { x: 0, y: 0 }, hp: cfg.enemies[sp.kind].hp, fireCooldown: 0, speedFactor: 1 })
+    }
+    // Atracao (Batedor Elite): soma a variacao de velocidade na nave, sem passar de maxSpeed (fora do surto).
+    if (r.pull && (ship.dashTimer ?? 0) <= 0) {
+      const v = add(ship.vel, r.pull)
+      const sp = Math.hypot(v.x, v.y)
+      const max = ship.stats.maxSpeed
+      pulled = { ...ship, vel: sp > max ? scale(v, max / sp) : v }
+    }
   }
+  const allEnemies = summoned.length > 0 ? [...enemies, ...summoned] : enemies
 
   // Drones (22.5): a quantidade acompanha `stats.droneCount`; atiram nos alvos ja movidos.
   const allDrones = state.drones ?? []
-  const targets = [...asteroids, ...enemies, ...(boss ? [boss] : [])]
+  const targets = [...asteroids, ...allEnemies, ...(boss && !boss.hidden ? [boss] : [])]
   const droneSet = syncDrones(allDrones.filter((d) => !isGuard(d)), ship.stats.droneCount ?? 0, ship)
   const droneStep = stepDrones(droneSet, ship, targets, cfg, dt)
   const guards = stepGuards(syncGuards(allDrones.filter(isGuard), ship.stats.guardDroneCount ?? 0, ship), ship, targets, cfg, dt)
 
   const next = {
     ...state,
-    ship,
+    ship: pulled,
     asteroids,
-    enemies,
+    enemies: allEnemies,
+    nextId,
     boss,
     drones: [...droneStep.drones, ...guards],
     projectiles: projectiles.concat(fired.projectiles, droneStep.shots, enemyShots),
@@ -143,10 +166,11 @@ export function step(state, input, dt, rng, cfg = GameConfig) {
   const snode = state.map.nodes[state.currentNodeId ?? 0]
   if (snode.kind === 'combat' && snode.arena === 'survival') return stepSurvival(next, snode, dt, rng, cfg, events)
 
-  const empty = next.asteroids.length === 0 && next.enemies.length === 0 && !next.boss
-  if (next.phase !== 'playing' || !empty) return { state: next, events }
   const node = state.map.nodes[state.currentNodeId ?? 0]
   const bossNode = node.kind === 'miniBoss' || node.kind === 'boss'
+  // Em no de chefe basta o chefe cair (os cacadores chamados pela Nave Mae nao seguram o fim do no).
+  const empty = bossNode ? !next.boss : next.asteroids.length === 0 && next.enemies.length === 0 && !next.boss
+  if (next.phase !== 'playing' || !empty) return { state: next, events }
   const last = bossNode || (state.waveIndex ?? 0) + 1 >= (state.wavesTotal ?? 1)
   if (last) return { state: { ...next, phase: 'nodeCleared' }, events }
   events.push({ type: 'waveCleared', wave: state.waveIndex ?? 0 })

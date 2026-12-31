@@ -145,7 +145,8 @@ Fazer nesta ordem e só passar à próxima quando a anterior estiver fechada. De
 - Valores numéricos de balanceamento são iniciais e ajustáveis em `GameConfig`.
 - Escudo é subcategoria de Ajuda (22.6). O catálogo de eventos fica vazio até o autor definir.
 - Ideias anotadas, sem implementar agora (autor ainda vai definir):
-  - Chefes: haverá mais de um chefe e mini chefe. O que importa é o comportamento (padrões de ataque, estilo bullet hell). A v0.1 fica com o básico (um perfil de cada, leque e anel).
+  - Chefes e mini chefes (feito no núcleo, decisão do autor): três chefes, Scouter Master (`scouterMaster`, `chefe 1.png`), Attacker (`attacker`, `chefe 2.png`) e Nave Mãe (`motherShip`, `chefe 3.png`), com três etapas por faixa de vida (100-66%, 66-33%, 33-0%); mini chefes sempre variações dos inimigos comuns, Batedor Elite (`eliteHunter`) e Atirador Elite (`eliteShooter`) (`mini boss.png`). Perfis em `GameConfig.bosses`; o mapa sorteia o perfil em `MapNode.profile`; testes em `tests/core/bosses.test.js`. Falta arte e desenho no renderer (barra de vida, nomes, chefe escondido, bomba e tiro teleguiado) e o ajuste de `session.js` para contar `bosses`/`miniBosses` por `ev.tier`.
+  - Chefes: o que importa é o comportamento (padrões de ataque, estilo bullet hell); novos perfis entram em `GameConfig.bosses` e em `stepBoss`.
   - História: invasão; o personagem do jogador é o herói.
   - Inimigos do esboço `docs/referencias/inimigos.png`:
     - Satélite: explode ao contato e o dano em área atinge tudo no raio (nave, asteroides e inimigos).
@@ -157,8 +158,8 @@ Fazer nesta ordem e só passar à próxima quando a anterior estiver fechada. De
     - Impulso: dano (causa dano) e desaparece (invulnerável).
     - Drone: proteção (gira ao redor dando dano, com recarga) e tiro (atira sozinho, intervalo longo).
     - Escudo: dano (ao ser atingido), refletor e dimensão (pisca ao ser atingido e não leva dano, recarga longa).
-  - Mini chefes (`mini boss.png`): batedor elite (usa impulso para avançar, cria onda, tem atração) e atirador elite (tiro meio teleguiado e normais, desvia, tiros não somem).
-  - Chefes (`chefe 1.png` a `chefe 3.png`, podem mudar), três etapas cada:
+  - Mini chefes (`mini boss.png`, feitos no núcleo): batedor elite (usa impulso para avançar, cria onda, tem atração) e atirador elite (tiro meio teleguiado e normais, desvia, tiros não somem).
+  - Chefes (`chefe 1.png` a `chefe 3.png`, feitos no núcleo, podem mudar), três etapas cada:
     - Chefe 1 (hexágono): aparece e some atirando em padrão giratório; leques dos quatro cantos em sequência; parado no meio atira girando nos dois sentidos (o tiro atravessa a borda).
     - Chefe 2: a ordem das etapas troca a 1 com a 3: primeiro atira parado pelas quinas; depois solta bombas que explodem em destroços; por último atira girando e quicando pela tela.
     - Chefe 3 (ocupa um lado da tela): solta leques; continua os leques e chama batedores; some e aparece nos lados.

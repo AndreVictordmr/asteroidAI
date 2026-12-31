@@ -97,8 +97,8 @@ describe('generate: no de combate', () => {
 describe('generate: chefes e outros nos', () => {
   it.each(/** @type {const} */ (['miniBoss', 'boss']))('no %s gera exatamente um chefe do perfil', (kind) => {
     const w = generate({ kind }, 0, shipPos, cfg, createRng(4))
-    expect(w.boss?.profile).toBe(kind)
-    expect(w.boss?.hp).toBe(cfg.bosses[kind].hp)
+    expect(cfg.bosses[w.boss.profile].tier).toBe(kind)
+    expect(w.boss?.hp).toBe(cfg.bosses[w.boss.profile].hp)
     expect(w.asteroids).toEqual([])
     expect(w.enemies).toEqual([])
     expect(wrappedDist(w.boss.pos, shipPos)).toBeGreaterThanOrEqual(cfg.waves.minSpawnDistance)

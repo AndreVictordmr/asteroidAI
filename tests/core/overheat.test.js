@@ -230,7 +230,7 @@ describe('explosao da esfera (22.3)', () => {
 
   it('atinge inimigos e o chefe no raio', () => {
     const enemy = { id: 5, kind: 'hunter', pos: { ...at }, vel: { x: 0, y: 0 }, hp: 10, fireCooldown: 0 }
-    const boss = { id: 6, profile: 'boss', pos: { x: at.x + 70, y: at.y }, vel: { x: 0, y: 0 }, hp: 50, maxHp: 50, fireCooldown: 0, pattern: 0, patternTimer: 0 }
+    const boss = { id: 6, profile: 'scouterMaster', pos: { x: at.x + 70, y: at.y }, vel: { x: 0, y: 0 }, hp: 50, maxHp: 50, fireCooldown: 0, pattern: 0, patternTimer: 0 }
     const state = combatState({ ship: combatShip({ pos: far }), enemies: [enemy], boss, projectiles: [sphere({ ...at })] })
     const r = resolve(state).state
     expect(r.enemies[0].hp).toBe(8)

@@ -23,7 +23,12 @@ export const SOUNDS = {
 /**
  * @returns {{ resume: () => void, play: (type: string) => void, setVolume: (v: { sfx: number, music: number }) => void }}
  */
-export function createAudioPlayer() {
+export function createAudioPlayer(files = {}) {
+  /** Nome do arquivo (sem extensão) -> caminho. Ex.: `shot`, `explosion`, `music`. */
+  const fileUrls = Object.fromEntries(Object.entries(files).map(([path, url]) => [(path.split('/').pop() ?? '').replace(/\.[^.]+$/, ''), url]))
+  const hasMusicFile = 'music' in fileUrls
+  /** @type {Map<string, AudioBuffer>} */
+  const buffers = new Map()
   /** @type {AudioContext | null} */
   let ctx = null
   /** @type {GainNode | null} */
@@ -43,7 +48,30 @@ export function createAudioPlayer() {
     sfxGain.connect(ctx.destination)
     musicGain.connect(ctx.destination)
     apply()
+    // Arquivos de som (opcionais): carregados em segundo plano; enquanto não chegam, vale o som sintetizado.
+    for (const [name, url] of Object.entries(fileUrls)) {
+      fetch(url)
+        .then((r) => r.arrayBuffer())
+        .then((data) => ctx?.decodeAudioData(data))
+        .then((buf) => {
+          if (!buf) return
+          buffers.set(name, buf)
+          if (name === 'music') playMusicFile(buf)
+        })
+        .catch(() => {})
+    }
     return ctx
+  }
+
+  /** Música de arquivo em repetição. @param {AudioBuffer} buf */
+  function playMusicFile(buf) {
+    if (!ctx || !musicGain || musicStarted) return
+    musicStarted = true
+    const src = ctx.createBufferSource()
+    src.buffer = buf
+    src.loop = true
+    src.connect(musicGain)
+    src.start()
   }
 
   function apply() {
@@ -53,7 +81,7 @@ export function createAudioPlayer() {
 
   /** Música em repetição: um acorde grave que respira devagar (dois osciladores e um LFO). */
   function startMusic() {
-    if (!ctx || !musicGain || musicStarted) return
+    if (!ctx || !musicGain || musicStarted || hasMusicFile) return
     musicStarted = true
     const lfo = ctx.createOscillator()
     const lfoGain = ctx.createGain()
@@ -83,8 +111,17 @@ export function createAudioPlayer() {
       startMusic()
     },
     play(type) {
+      if (!ctx || !sfxGain || volume.sfx <= 0) return
+      const file = buffers.get(type)
+      if (file) {
+        const src = ctx.createBufferSource()
+        src.buffer = file
+        src.connect(sfxGain)
+        src.start()
+        return
+      }
       const recipe = SOUNDS[type]
-      if (!recipe || !ctx || !sfxGain || volume.sfx <= 0) return
+      if (!recipe) return
       const t0 = ctx.currentTime
       const out = ctx.createGain()
       out.gain.setValueAtTime(recipe.gain, t0)

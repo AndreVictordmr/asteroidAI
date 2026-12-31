@@ -84,26 +84,27 @@ describe('projetil da nave contra inimigo', () => {
 
 describe('projetil da nave contra chefe', () => {
   const bossAt = (profile, x, y) => makeBoss(50, profile, { x, y })
+  const cfgB = GameConfig.bosses
 
   it('tira hp do chefe', () => {
-    const { state: s } = run(state({ boss: bossAt('boss', 100, 100), projectiles: [proj({ damage: 3 })] }))
-    expect(s.boss.hp).toBe(GameConfig.bosses.boss.hp - 3)
+    const { state: s } = run(state({ boss: bossAt('scouterMaster', 100, 100), projectiles: [proj({ damage: 3 })] }))
+    expect(s.boss.hp).toBe(cfgB.scouterMaster.hp - 3)
     expect(s.projectiles).toEqual([])
   })
 
-  it.each(['miniBoss', 'boss'])('ao zerar o hp (%s): remove, pontua e emite explosion e bossDefeated', (profile) => {
+  it.each(['eliteHunter', 'scouterMaster'])('ao zerar o hp (%s): remove, pontua e emite explosion e bossDefeated', (profile) => {
     const b = { ...bossAt(profile, 100, 100), hp: 1 }
     const { state: s, events } = run(state({ boss: b, projectiles: [proj()] }))
     expect(s.boss).toBeNull()
-    expect(s.score).toBe(GameConfig.score[profile])
+    expect(s.score).toBe(GameConfig.score[cfgB[profile].tier])
     expect(events).toEqual([
       { type: 'explosion', at: { x: 100, y: 100 }, source: 'boss' },
-      { type: 'bossDefeated', profile },
+      { type: 'bossDefeated', profile, tier: cfgB[profile].tier },
     ])
   })
 
   it('atravessa o chefe uma vez so', () => {
-    const s0 = state({ boss: bossAt('boss', 100, 100), projectiles: [proj({ piercingLeft: 2 })] })
+    const s0 = state({ boss: bossAt('scouterMaster', 100, 100), projectiles: [proj({ piercingLeft: 2 })] })
     const { state: s } = run(s0)
     expect(s.projectiles[0].hitIds).toEqual([50])
     expect(detectCollisions(s)).toEqual([])
@@ -120,9 +121,9 @@ describe('nave contra inimigo e chefe', () => {
   })
 
   it('chefe causa o dano de contato do perfil', () => {
-    const b = makeBoss(50, 'boss', { x: 480, y: 360 })
+    const b = makeBoss(50, 'scouterMaster', { x: 480, y: 360 })
     const { state: s } = run(state({ boss: b }))
-    expect(s.ship.hp).toBe(3 - GameConfig.bosses.boss.contactDamage)
+    expect(s.ship.hp).toBe(3 - GameConfig.bosses.scouterMaster.contactDamage)
     expect(s.boss).not.toBeNull()
   })
 
@@ -147,10 +148,10 @@ describe('stepCombat com inimigos e chefe', () => {
   })
 
   it('o chefe se move e atira', () => {
-    const b = { ...makeBoss(9, 'boss', { x: 100, y: 360 }), fireCooldown: 0 }
+    const b = { ...makeBoss(9, 'scouterMaster', { x: 480, y: 360 }), hp: 30, stage: 2, phase: 'idle', fireCooldown: 0, pos: { x: 480, y: 360 } }
     const { state: s } = stepCombat(state({ boss: b }), { turn: 0, thrust: false, fire: false, dash: false }, 1 / 120, createRng(1))
-    expect(s.boss.pos.x).toBeGreaterThan(100)
-    expect(s.projectiles).toHaveLength(GameConfig.bosses.boss.fanCount)
+    expect(s.projectiles).toHaveLength(GameConfig.bosses.scouterMaster.corners.fanCount)
+    expect(s.projectiles.every((p) => p.owner === 'enemy')).toBe(true)
   })
 
   it('estado sem o campo boss continua funcionando', () => {

@@ -123,7 +123,7 @@ describe('Propriedades: superaquecimento e esfera', () => {
           const enemies = []
           let boss = null
           const radiusOfEnemy = (k) => cfg.enemies[k].radius
-          const bossRadius = cfg.bosses.boss.radius
+          const bossRadius = cfg.bosses.scouterMaster.radius
           const expected = new Map() // chave 'a<id>', 'e<id>' ou 'boss' -> hp esperado
 
           const addAsteroid = (pos, size) => {
@@ -137,7 +137,7 @@ describe('Propriedades: superaquecimento e esfera', () => {
             return e
           }
           const setBoss = (pos) => {
-            boss = { id: id++, profile: 'boss', pos, vel: { x: 0, y: 0 }, hp: HP, maxHp: HP, fireCooldown: 0, pattern: 0, patternTimer: 0 }
+            boss = { id: id++, profile: 'scouterMaster', pos, vel: { x: 0, y: 0 }, hp: HP, maxHp: HP, fireCooldown: 0, pattern: 0, patternTimer: 0 }
           }
 
           // Alvo atingido: o projetil esta no centro dele.

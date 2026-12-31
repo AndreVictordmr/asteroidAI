@@ -12,6 +12,7 @@ import { difficultySpec } from './waves.js'
  * @property {number} [waves] Ondas do nó (1 a 5): combate sorteia, mini chefe e chefe têm 1 (sobrevivência também).
  * @property {'wave' | 'survival'} [arena] Só combate; ausente vale 'wave'.
  * @property {number} [duration] Segundos da fase, só em arena de sobrevivência.
+ * @property {string} [profile] Só mini chefe e chefe: id do perfil sorteado em GameConfig.bosses (ex. 'scouterMaster', 'eliteHunter').
  * @property {number[]} next Ids dos nós da camada seguinte ligados a este.
  * @typedef {Object} GameMap
  * @property {MapNode[]} nodes
@@ -90,6 +91,8 @@ export function generateMap(cfg, rng) {
         toCombat(node)
       } else if (kind === 'miniBoss' || kind === 'boss') {
         node.waves = 1
+        const ids = cfg.bosses.tiers[kind]
+        node.profile = ids[pickIndex(ids.length, rng)]
       }
       nodes.push(node)
       ids.push(node.id)

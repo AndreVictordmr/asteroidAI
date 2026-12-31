@@ -156,9 +156,9 @@ describe('Propriedades: ondas, inimigos e chefes', () => {
             for (const a of wave.asteroids) expect(a.size).toBe('large')
           } else if (node.kind === 'miniBoss' || node.kind === 'boss') {
             expect(wave.boss).not.toBeNull()
-            expect(wave.boss.profile).toBe(node.kind)
-            expect(wave.boss.hp).toBe(GameConfig.bosses[node.kind].hp)
-            expect(wave.boss.maxHp).toBe(GameConfig.bosses[node.kind].hp)
+            expect(GameConfig.bosses[wave.boss.profile].tier).toBe(node.kind)
+            expect(wave.boss.hp).toBe(GameConfig.bosses[wave.boss.profile].hp)
+            expect(wave.boss.maxHp).toBe(GameConfig.bosses[wave.boss.profile].hp)
             expect(wave.asteroids).toEqual([])
             expect(wave.enemies).toEqual([])
           } else {

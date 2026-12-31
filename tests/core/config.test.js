@@ -11,7 +11,8 @@ describe('GameConfig', () => {
     expect(GameConfig).not.toHaveProperty('powerUp') // Requisito 9 removido
     expect(GameConfig.waves.difficulties).toHaveLength(3) // 19.1
     expect(Math.max(...GameConfig.waves.difficulties.map((d) => d.maxWaves))).toBeLessThanOrEqual(5) // 5.4
-    expect(GameConfig.bosses.miniBoss.hp).toBeLessThan(GameConfig.bosses.boss.hp) // 8.1
+    const { tiers } = GameConfig.bosses // 8.1: todo mini chefe e mais fraco que todo chefe
+    for (const m of tiers.miniBoss) for (const c of tiers.boss) expect(GameConfig.bosses[m].hp).toBeLessThan(GameConfig.bosses[c].hp)
     expect(GameConfig.upgrades.optionCount).toBe(3) // 6.1
   })
 

@@ -126,7 +126,7 @@ export function createSession({ cfg = GameConfig, rng, save, seed = () => 1, set
       pending.push(...out.events)
       for (const ev of out.events) {
         if (ev.type !== 'explosion' && ev.type !== 'bossDefeated') continue
-        if (ev.type === 'bossDefeated') runStats[ev.profile === 'boss' ? 'bosses' : 'miniBosses']++
+        if (ev.type === 'bossDefeated') runStats[ev.tier === 'boss' ? 'bosses' : 'miniBosses']++
         else if (ev.source === 'asteroid') runStats.asteroids++
         else if (ev.source === 'enemy') runStats.enemies++
       }

@@ -14,6 +14,7 @@ import { shopListing } from '../core/shop.js'
  * @property {'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'} rarity
  * @property {string} description
  * @property {string} [footer] Preço, nível ou outro detalhe curto.
+ * @property {string} [icon] Chave do ícone (`icon:<id>`), se houver imagem.
  *
  * @typedef {Object} MenuOption
  * @property {string} label Texto simples (também serve de fallback e de rótulo nos testes).
@@ -40,7 +41,7 @@ const CATEGORY_PT = { shot: 'Tiro', acceleration: 'Aceleração', dash: 'Impulso
  */
 export function upgradeCard(u, footer) {
   const kind = u.group === 'modification' ? 'Modificação' : 'Atributo'
-  return { title: u.name, tag: `${RARITY_PT[u.rarity]} · ${CATEGORY_PT[u.category]} · ${kind}`, rarity: u.rarity, description: u.description, footer }
+  return { title: u.name, tag: `${RARITY_PT[u.rarity]} · ${CATEGORY_PT[u.category]} · ${kind}`, rarity: u.rarity, description: u.description, footer, icon: `icon:${u.id}` }
 }
 
 /**
@@ -50,7 +51,7 @@ export function upgradeCard(u, footer) {
  * @returns {Card}
  */
 export function modelCard(md, footer) {
-  return { title: `Nave ${md.name}`, tag: `Modelo · ${md.baseHp} de vida`, rarity: 'rare', description: md.description, footer }
+  return { title: `Nave ${md.name}`, tag: `Modelo · ${md.baseHp} de vida`, rarity: 'rare', description: md.description, footer, icon: `icon:model_${md.id}` }
 }
 
 /** Próximo volume na sequência 0, 25, 50, 75, 100 %, voltando a 0. @param {number} v */

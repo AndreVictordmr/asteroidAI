@@ -10,9 +10,16 @@
     "asteroidSmall": "asteroid_small.png",
     "hunter": "hunter.png",
     "shooter": "shooter.png",
-    "miniBoss": "mini_boss.png",
-    "boss": "boss.png",
+    "eliteHunter": "elite_hunter.png",
+    "eliteShooter": "elite_shooter.png",
+    "scouterMaster": "scouter_master.png",
+    "attacker": "attacker.png",
+    "motherShip": "mother_ship.png",
     "droneShooter": "drone.png",
     "droneGuard": "drone_guard.png"
+  },
+  "sheets": {
+    "explosion": { "file": "explosion_sheet.png", "frames": 8, "fps": 16 },
+    "flame": { "file": "flame_sheet.png", "frames": 4, "fps": 12 }
   }
 }

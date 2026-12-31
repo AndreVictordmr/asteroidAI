@@ -53,7 +53,7 @@ import { scale, wrap, wrapDelta } from './vec2.js'
  * @typedef {{ type: 'explosion', at: Vec2, source: 'asteroid' | 'enemy' | 'boss' }
  *   | { type: 'shipDamaged' }
  *   | { type: 'shieldAbsorbed' }
- *   | { type: 'bossDefeated', profile: 'miniBoss' | 'boss' }
+ *   | { type: 'bossDefeated', profile: string, tier: 'miniBoss' | 'boss' }
  *   | { type: 'runEnded' }} CollisionEvent
  */
 
@@ -86,7 +86,7 @@ export function detectCollisions(state, cfg = GameConfig) {
   const hits = []
   const { arena } = cfg
   const pr = cfg.collision.projectileRadius
-  const boss = state.boss ?? null
+  const boss = state.boss && !state.boss.hidden ? state.boss : null
 
   state.projectiles.forEach((p, i) => {
     if (p.owner === 'enemy') {
@@ -312,12 +312,12 @@ export function resolveCollisions(state, hits, rng, cfg = GameConfig) {
   }
   /** @param {number} damage */
   const damageBoss = (damage) => {
-    if (!boss) return
+    if (!boss || boss.hidden) return
     const hp = boss.hp - damage
     if (hp <= 0) {
-      cur = { ...cur, score: cur.score + pointsFor(boss.profile, cfg.score) }
+      cur = { ...cur, score: cur.score + pointsFor(cfg.bosses[boss.profile].tier, cfg.score) }
       events.push({ type: 'explosion', at: boss.pos, source: 'boss' })
-      events.push({ type: 'bossDefeated', profile: boss.profile })
+      events.push({ type: 'bossDefeated', profile: boss.profile, tier: cfg.bosses[boss.profile].tier })
       boss = null
     } else {
       boss = { ...boss, hp }
@@ -475,7 +475,7 @@ export function resolveCollisions(state, hits, rng, cfg = GameConfig) {
       if (!enemies[hit.enemy]) continue
       impact(cfg.collision.enemyContactDamage)
     } else if (hit.type === 'shipBoss') {
-      if (!boss) continue
+      if (!boss || boss.hidden) continue
       impact(cfg.bosses[boss.profile].contactDamage)
     } else {
       const p = projectiles[hit.projectile]

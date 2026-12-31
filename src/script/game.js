@@ -66,7 +66,9 @@ const save = createSaveSystem(createLocalStorageAdapter(), () => Date.now(), Gam
 const storage = createLocalStorageAdapter()
 const settingsStore = createSettingsStore(storage, /** @type {import('./app/settings.js').GameSettings} */ (settings))
 const session = createSession({ cfg: GameConfig, rng, save, seed: () => Date.now() >>> 0, settingsStore })
-const audio = createAudioPlayer()
+const audio = createAudioPlayer(
+  /** @type {Record<string, string>} */ (import.meta.glob('../assets/aud/*.{ogg,mp3,wav}', { eager: true, query: '?url', import: 'default' })),
+)
 // O navegador só libera o som depois de uma interação: a primeira tecla liga o áudio.
 window.addEventListener('keydown', () => audio.resume())
 

@@ -38,4 +38,18 @@ describe('createAssets', () => {
     made[0].onerror()
     expect(a.has('ship')).toBe(false)
   })
+
+  it('ícones por convenção de nome viram a chave icon:<id>, sem constar no manifesto', () => {
+    const a = createAssets(manifest, { '../assets/img/icon_sphere.png': '/i.png', '../assets/img/icon_model_bulwark.webp': '/m.webp' }, fake(true))
+    expect(a.has('icon:sphere')).toBe(true)
+    expect(a.has('icon:model_bulwark')).toBe(true)
+    expect(a.has('icon:pierce')).toBe(false)
+  })
+
+  it('folhas de animação: sheet devolve imagem, quadros e fps do manifesto', () => {
+    const m = { version: 1, images: {}, sheets: { explosion: { file: 'explosion_sheet.png', frames: 8, fps: 16 } } }
+    const a = createAssets(m, { 'x/explosion_sheet.png': '/e.png' }, fake(true))
+    expect(a.sheet('explosion')).toMatchObject({ frames: 8, fps: 16 })
+    expect(createAssets(m, {}, fake(true)).sheet('explosion')).toBeNull()
+  })
 })

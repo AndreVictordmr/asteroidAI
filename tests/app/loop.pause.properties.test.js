@@ -221,12 +221,12 @@ describe('transições do chefe (8.4)', () => {
     it(`${kind}: ao derrotar o chefe a fase vira nodeCleared, sem onda nova`, () => {
       const { run, rng } = runAtBoss(kind)
       expect(run.screen).toBe('combat')
-      expect(run.boss?.profile).toBe(kind)
+      expect(cfg.bosses[run.boss?.profile]?.tier).toBe(kind)
       expect(run.phase).toBe('playing')
       const out = step(aboutToDie(run), idle, dt, rng, cfg)
       expect(out.state.boss).toBeNull()
       expect(out.state.phase).toBe('nodeCleared')
-      expect(out.events.some((e) => e.type === 'bossDefeated' && e.profile === kind)).toBe(true)
+      expect(out.events.some((e) => e.type === 'bossDefeated' && e.tier === kind && e.profile === run.boss.profile)).toBe(true)
       expect(out.events.some((e) => e.type === 'waveCleared')).toBe(false)
       // Fase nodeCleared congela o estado.
       expect(step(out.state, idle, dt, rng, cfg).state).toBe(out.state)

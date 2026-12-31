@@ -59,4 +59,47 @@ describe('renderer (sem navegador)', () => {
     r.render({ state: s.run, input: { turn: 0, thrust: true, fire: false, dash: false }, hud, help: [] })
     expect(calls.some((c) => c[0] === 'drawImage')).toBe(true)
   })
+
+  it('usa ícone no cartão e folha de animação na explosão e na chama, sem lançar erro', () => {
+    const sheet = { img: { naturalWidth: 400, naturalHeight: 50 }, frames: 8, fps: 16 }
+    const withAll = { get: (k) => (k.startsWith('icon:') ? fakeImage : null), sheet: () => sheet }
+    const { canvas, calls } = fakeCanvas()
+    const r = createRenderer(canvas, cfg, withAll)
+    const card = { title: 'Esfera', tag: 'Rara', rarity: 'rare', description: 'x', icon: 'icon:sphere' }
+    r.renderMenu({ title: 'Loja', lines: [], options: [{ label: 'a', card, run: () => {} }] }, 0)
+    expect(calls.filter((c) => c[0] === 'drawImage').length).toBeGreaterThan(0)
+    r.burst({ x: 5, y: 5 }, 'boss')
+  })
+
+  it('desenha todos os tipos de tiro sem lançar erro (esfera, metralhadora, traços)', () => {
+    const { canvas, calls } = fakeCanvas()
+    const r = createRenderer(canvas, cfg, null)
+    const base = { pos: { x: 10, y: 10 }, vel: { x: 100, y: 0 }, damage: 1, traveled: 0, range: 500, piercingLeft: 0, bouncesLeft: 0, owner: 'ship' }
+    const projectiles = [
+      { ...base, look: 'shot' },
+      { ...base, look: 'rapid' },
+      { ...base, look: 'pierce' },
+      { ...base, look: 'bounce' },
+      { ...base, look: 'sphere', blastDamage: 4, blastRadius: 50 },
+    ]
+    const state = { ship: { ...cfg.ship, pos: { x: 100, y: 100 }, vel: { x: 0, y: 0 }, angle: 0, invulnerableFor: 0, stats: cfg.ship.stats, hp: 3, maxHp: 3 }, asteroids: [], enemies: [], boss: null, drones: [], projectiles, score: 0, phase: 'playing', nextId: 1 }
+    const hud = { hp: 3, maxHp: 3, score: 0, coins: 0, node: 'Fase 1', wave: '', bars: [] }
+    r.render({ state, input: { turn: 0, thrust: false, fire: false, dash: false }, hud, help: [] })
+    const fills = calls.filter((c) => c[0] === 'arc').length
+    expect(fills).toBeGreaterThanOrEqual(2) // esfera e ponto da metralhadora
+  })
+
+  it('desenha cada perfil de chefe e mini chefe (escondido ou não) sem lançar erro', () => {
+    const { canvas } = fakeCanvas()
+    const r = createRenderer(canvas, cfg, null)
+    const hud = { hp: 3, maxHp: 3, score: 0, coins: 0, node: 'Chefe', wave: '', bars: [] }
+    const ship = { ...cfg.ship, pos: { x: 100, y: 100 }, vel: { x: 0, y: 0 }, angle: 0, invulnerableFor: 0, stats: cfg.ship.stats, hp: 3, maxHp: 3 }
+    for (const profile of ['scouterMaster', 'attacker', 'motherShip', 'eliteHunter', 'eliteShooter']) {
+      for (const hidden of [false, true]) {
+        const boss = { id: 1, profile, pos: { x: 400, y: 300 }, vel: { x: 10, y: 5 }, hp: 10, maxHp: 20, stage: 2, hidden }
+        const state = { ship, asteroids: [], enemies: [], boss, drones: [], projectiles: [{ pos: { x: 5, y: 5 }, vel: { x: 1, y: 0 }, damage: 1, traveled: 0, range: 9, piercingLeft: 0, bouncesLeft: 0, owner: 'enemy', fuse: 1 }, { pos: { x: 9, y: 5 }, vel: { x: 1, y: 0 }, damage: 1, traveled: 0, range: 9, piercingLeft: 0, bouncesLeft: 0, owner: 'enemy', turnRate: 1.3 }], score: 0, phase: 'playing', nextId: 2 }
+        expect(() => r.render({ state, input: { turn: 0, thrust: false, fire: false, dash: false }, hud, help: [] })).not.toThrow()
+      }
+    }
+  })
 })

@@ -174,7 +174,7 @@ type GameEvent =
   | { type: 'shipDamaged' }
   | { type: 'shieldAbsorbed' }
   | { type: 'waveCleared'; wave: number }
-  | { type: 'bossDefeated'; profile: 'miniBoss' | 'boss' }
+  | { type: 'bossDefeated'; profile: string; tier: 'miniBoss' | 'boss' }   // profile = id do perfil (ex. 'scouterMaster'); tier = nível
   | { type: 'dash' }
   | { type: 'survivalEnd' }
   | { type: 'runEnded' }
@@ -230,21 +230,29 @@ interface DifficultySpec { enemyKinds: EnemyKind[]; asteroidCount: number; enemy
 
 - A `DifficultySpec` de cada nível vem de `GameConfig` e cresce com o nível (19.1, 19.2). `maxWaves <= 5` (5.4).
 - `generate` usa a `DifficultySpec` do nó. Só gera tipos de Inimigo permitidos pelo nível (19.2).
-- Nó de mini chefe e nó de chefe geram o Chefe correspondente, com `hp` de `GameConfig` (8.1).
+- Nó de mini chefe e nó de chefe geram o Chefe do perfil guardado em `MapNode.profile` (`GameConfig.bosses.<id>`), com `hp` do perfil (8.1). Sem `profile`, usa o primeiro perfil do nível (`defaultBossProfile`).
 - Cada onda de combate soma `asteroidsPerWave` e `enemiesPerWave` por onda à quantidade base. Um tipo de Inimigo só entra a partir de `enemies.<tipo>.minWave` (7.4). Nó de chefe gera só o Chefe.
 - Toda entidade é gerada a distância mínima `minSpawnDistance` da nave, medida considerando o wrap (5.5).
 ### Inimigos e Chefe
 
 ```ts
 function stepEnemy(e: Enemy, ship: { pos: Vec2 }, cfg: GameConfig, dt: number): { enemy: Enemy; shots: Projectile[] }
-function stepBoss(b: Boss, ship: { pos: Vec2 }, cfg: GameConfig, dt: number): { boss: Boss; shots: Projectile[] }
+function stepBoss(b: Boss, ship: { pos: Vec2 }, cfg: GameConfig, dt: number, ctx?: { rng?: Rng; hunters?: number; projectiles?: Projectile[] }):
+  { boss: Boss; shots: Projectile[]; spawns: { kind: 'hunter'; pos: Vec2 }[]; pull: Vec2 | null }
+function stepEnemyProjectile(p: Projectile, ship: { pos: Vec2 }, cfg: GameConfig, dt: number): Projectile[]   // tiro teleguiado e bomba
 ```
 
 Tipos iniciais de Inimigo:
 - **Caçador**: persegue a Nave e não atira. Dano por contato.
 - **Atirador**: mantém distância e atira na direção da Nave quando ela está dentro do alcance, respeitando a recarga (7.2).
 
-O Chefe alterna dois padrões: rajada em leque e anel de projéteis (8.2). Há dois perfis, `miniBoss` e `boss`, com vida e dano diferentes em `GameConfig` (8.1). A barra de vida é exibida pelo HUD enquanto o Chefe está ativo (8.3). Ao morrer, o nó é concluído e a moeda adicional é concedida. Se for o Chefe final, a partida termina com vitória (8.4).
+Chefes (8.1 a 8.5). `GameConfig.bosses` tem um perfil por id (`scouterMaster`, `attacker`, `motherShip`, `eliteHunter`, `eliteShooter`) com `tier` (`'boss'` ou `'miniBoss'`), `radius`, `hp`, `contactDamage` e os parâmetros dos padrões, mais `tiers` (ids sorteáveis por nível) e `stageThresholds` (`[2/3, 1/3]`). `generateMap` sorteia com o `rng` o perfil de cada nó de chefe (um dos três) e de mini chefe (um dos dois) em `MapNode.profile`; `makeBoss(id, profile, pos, cfg)` cria o `Boss` desse perfil (aceita também `'boss'`/`'miniBoss'` e usa o primeiro do nível). O estado dos padrões fica no `Boss` (`stage`, `phase`, `timer`, `angle`, `spin`, `side`, `count`, `hidden`). `stepBoss` é puro: recalcula a etapa por `bossStage` (faixa de vida; ao mudar, o estado do padrão reinicia) e devolve `shots` (projéteis `owner: 'enemy'`), `spawns` (inimigos a criar; `simulation.js` dá os ids e respeita o teto de `ctx.hunters`) e `pull` (variação de velocidade a somar na Nave). Tiros atravessam as bordas pelo wrap.
+- **Scouter Master** (hexágono): etapa 1 aparece e some (`hidden`: invulnerável e sem colisão; reaparece em outro ponto de `appearPoints`, sorteado com `rng`) atirando em espiral; etapa 2 leques a partir dos quatro cantos (recuados por `corners.inset`, porque com o wrap os cantos da borda são o mesmo ponto), um canto por vez; etapa 3 no meio, atira girando no sentido horário e depois no anti-horário.
+- **Attacker**: etapa 1 parado atirando pelas quatro diagonais; etapa 2 bombas (projétil com `fuse` e `debris`) que explodem em destroços; etapa 3 quica nas bordas sem wrap e atira girando.
+- **Nave Mãe**: corpo grande (`radius` 110) encostado em um lado, acompanha a altura da Nave; etapa 1 leques; etapa 2 leques e chama `hunter` (teto `summon.maxAlive` de vivos); etapa 3 some e reaparece nos lados esquerdo e direito.
+- **Batedor Elite** (mini, variação do caçador): ciclo perseguir, aviso (`telegraphTime`, mira), investida a `chargeSpeed` (Impulso), onda de projéteis lentos ao fim da investida e recuperação; atração: dentro de `pull.radius` puxa a Nave.
+- **Atirador Elite** (mini, variação do atirador): mantém distância, desvia dos projéteis da Nave que vêm em sua direção (`dodgeRadius`), atira tiros normais e a cada `guidedEvery` um meio teleguiado (`projectile.turnRate`, rad/s, gira devagar rumo à Nave em `stepEnemyProjectile`); alcance dos tiros `projectileRange` (bem longo).
+- O `step` ignora um chefe `hidden` como alvo de drones e a colisão (`detectCollisions` e `damageBoss`) o ignora. Em nó de chefe, o nó termina quando o chefe cai (caçadores chamados não seguram o fim). O evento `bossDefeated` traz `profile` (id) e `tier`; a pontuação usa `score[tier]`. A barra de vida (8.3) e a moeda do nó (`nodeCoins('miniBoss' | 'boss')`) seguem o `tier`.
 ### Build (melhorias de partida)
 
 ```ts
@@ -334,7 +342,7 @@ function applyEventOption(run: RunState, opt: EventOption, choice: { removeId?: 
 
 ```ts
 type NodeKind = 'combat' | 'event' | 'shop' | 'miniBoss' | 'boss'
-interface MapNode { id: number; layer: number; kind: NodeKind; difficulty?: 1 | 2 | 3; waves?: number; arena?: 'wave' | 'survival'; duration?: number; next: number[] }
+interface MapNode { id: number; layer: number; kind: NodeKind; profile?: string /* só miniBoss e boss */; difficulty?: 1 | 2 | 3; waves?: number; arena?: 'wave' | 'survival'; duration?: number; next: number[] }
 interface GameMap { nodes: MapNode[]; startId: number; bossId: number }
 
 function generateMap(cfg: GameConfig, rng: Rng): GameMap   // usa cfg.map e cfg.waves (ondas por dificuldade)
@@ -502,13 +510,13 @@ interface ShipStats {
 }
 
 // Campos de calor ausentes valem 0. A esfera acrescenta blastDamage/blastRadius (ausentes = 0, tiro comum).
-interface Projectile { pos: Vec2; vel: Vec2; damage: number; traveled: number; range: number; piercingLeft: number; bouncesLeft: number; hitIds?: number[]; blastDamage?: number; blastRadius?: number; owner: 'ship' | 'enemy' | 'drone' }
+interface Projectile { pos: Vec2; vel: Vec2; damage: number; traveled: number; range: number; piercingLeft: number; bouncesLeft: number; hitIds?: number[]; blastDamage?: number; blastRadius?: number; turnRate?: number /* tiro inimigo teleguiado (rad/s) */; fuse?: number; debris?: { count: number; speed: number; range: number; damage: number } /* bomba inimiga */; owner: 'ship' | 'enemy' | 'drone' }
 
 type AsteroidSize = 'large' | 'medium' | 'small'
 interface Asteroid { id: number; pos: Vec2; vel: Vec2; size: AsteroidSize; hp: number; radius: number }
 
 interface Enemy { id: number; kind: 'hunter' | 'shooter'; pos: Vec2; vel: Vec2; hp: number; fireCooldown: number; speedFactor?: number }   // speedFactor vem da dificuldade (padrao 1)
-interface Boss { id: number; fireCooldown: number; profile: 'miniBoss' | 'boss'; pos: Vec2; vel: Vec2; hp: number; maxHp: number; pattern: 0 | 1; patternTimer: number }
+interface Boss { id: number; profile: string /* id em GameConfig.bosses */; pos: Vec2; vel: Vec2; hp: number; maxHp: number; stage: 1 | 2 | 3; phase: string; timer: number; angle: number; spin: 1 | -1; side: -1 | 1; count: number; hidden: boolean; fireCooldown: number }
 interface Drone { pos: Vec2; fireCooldown: number }
 
 
@@ -889,3 +897,43 @@ one e 	reasure. ollEvent(catalog, rng, run?, upgrades?) só sorteia eventos com
 - Imagens: src/assets/conf/assets.json mapeia chave -> arquivo de src/assets/img/ (guia em LEIA-ME.md da pasta). dapters/assets.js carrega via import.meta.glob do Vite e devolve 
 ull quando falta, e o renderer desenha o vetor. Sprites apontam para a direita. MenuView.image ('menu', 'cutscene') mostra imagem acima do título.
 - Arena de sobrevivência no mapa: Fase N · sobrevivência 45 s; o HUD mostra Sobreviva: N s.
+
+## Properties 44 a 73 (sessão de design e mecânicas novas)
+
+Numeradas pelo `asteroid-tester`; cada uma está em `tests/core/` com o comentário `// Feature: asteroidV0.1, Property N`.
+
+### Escudo, Impulso, conquistas, eventos, mapa e calor (`mods`, `achievements`, `events.cost`, `map.events`, `heat`)
+- **44:** `shieldBlast`, `shieldReflect` e `shieldPhase` nunca coexistem na build, em nenhum passo de qualquer sequência de `addOrEvolve`.
+- **45:** com `shieldPhase` e escudo pronto, o impacto não tira vida, `invulnerableFor` fica igual a `shieldPhaseTime` e a recarga vale `shieldRechargeTime + shield.phaseRechargeBonus`.
+- **46:** `dashDamage` e `dashGhost` nunca coexistem.
+- **47:** com `dashGhost` e surto ativo, nenhum perigo tira vida nem gasta o escudo.
+- **48:** com `dashDamage`, cada alvo toma dano uma vez só por surto (`dashHitIds`).
+- **49:** `applyRunToProgress` é monotônica: estatísticas nunca diminuem; conquistas e `shopUnlocked` só crescem, sem duplicatas; saldo, recorde e listas liberadas não mudam.
+- **50:** uma corrida vazia aplicada duas vezes não muda conquistas nem `shopUnlocked`; só `runsPlayed` sobe.
+- **51:** `purchase` nunca aceita item fora de `shopUnlocked`, e uma compra aceita muda só aquele item.
+- **52:** `applyEventOption` com preço nunca deixa `coins` negativo; sem moeda o estado não muda; o preço só é cobrado se a opção mudaria o estado.
+- **53:** `rollEvent` com `run` devolve um evento com opção útil sempre que o catálogo tem algum.
+- **54:** nenhuma ligação evento para evento em mapas com camadas e chances arbitrárias.
+- **55:** com o gatilho apertado, o calor nunca diminui, exceto quando o superaquecimento acaba e volta a zero (2.7).
+
+### Arena de sobrevivência (`survival.properties`)
+- **56:** asteroides mais inimigos nunca passam de `survival.maxEntities` mais os iniciais.
+- **57:** `survivalTime` só cresce e não passa de `duration`; `survivalTimeLeft` nunca é negativa e nunca aumenta.
+- **58:** tudo que nasce fica a `waves.minSpawnDistance` ou mais da nave parada.
+- **59:** `survivalInterval` não cresce com o tempo e fica entre `minInterval` e `baseInterval`.
+- **60:** no fim do tempo a fase vira `nodeCleared`, sai `survivalEnd`, o campo é limpo (asteroides, inimigos e projéteis inimigos), a vida da nave não muda e o estado congela.
+- **61:** mesma semente e mesmas entradas dão estado e eventos idênticos.
+- **62:** em mapas de camadas arbitrárias a sobrevivência só aparece da camada 2 em diante, com `waves === 1` e `duration` correta.
+- **63:** em nós de ondas, o `step` nunca altera `survivalTime`.
+
+### Chefes e mini chefes (`bosses.properties`)
+- **64:** `bossStage` é monotônica (vida menor, etapa igual ou maior), de 1 a 3 nos chefes e sempre 1 nos mini chefes.
+- **65:** `stepBoss` é determinístico e não altera a entrada.
+- **66:** chefe escondido (`hidden`) não recebe dano nem fere a nave. `resolveCollisions` também ignora um contato `shipBoss` montado à mão com chefe escondido.
+- **67:** todo tiro de `stepBoss` tem `owner: 'enemy'`, dano igual ao `projectileDamage` do perfil e valores finitos (inclui destroços da bomba).
+- **68:** a Nave Mãe nunca passa de `summon.maxAlive` batedores vivos.
+- **69:** na etapa 3 o Attacker fica sempre dentro da arena e mantém o módulo da velocidade ao quicar.
+- **70:** o `pull` do Batedor Elite é nulo a `pull.radius` ou mais e, dentro dele, vale `accel * (1 - dist / radius) * dt` (não cresce com a distância).
+- **71:** o tiro teleguiado mantém o módulo da velocidade e gira no máximo `turnRate * dt` por passo.
+- **72:** nó `boss` tem `profile` de tier 'boss', nó `miniBoss` de tier 'miniBoss', os demais nós não têm `profile`, e a mesma semente repete o perfil.
+- **73:** `bossDefeated` traz `profile` e `tier` coerentes, a pontuação soma `score[tier]` e a sessão conta em `bosses` ou `miniBosses` pelo tier.

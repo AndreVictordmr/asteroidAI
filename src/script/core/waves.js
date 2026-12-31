@@ -1,6 +1,6 @@
 import { GameConfig } from './config.js'
 import { makeAsteroid } from './asteroids.js'
-import { makeBoss } from './enemies.js'
+import { makeBoss, defaultBossProfile } from './enemies.js'
 import { wrapDelta } from './vec2.js'
 
 /**
@@ -17,6 +17,7 @@ import { wrapDelta } from './vec2.js'
  * @typedef {Object} WaveNode
  * @property {'combat' | 'event' | 'shop' | 'miniBoss' | 'boss'} kind
  * @property {1 | 2 | 3} [difficulty] Nos de combate; ausente vale 1.
+ * @property {string} [profile] Nos de mini chefe e chefe: id do perfil em GameConfig.bosses; ausente usa o primeiro do nivel.
  */
 
 /**
@@ -139,7 +140,8 @@ export function spawnEnemy(id, kind, shipPos, spec, cfg, rng, edge = false) {
  *   cresce com `asteroidsPerWave` e `enemiesPerWave` por onda. So entram tipos de
  *   inimigo permitidos pela dificuldade cuja `minWave` ja foi alcancada (onda = waveIndex + 1).
  *   Asteroides e inimigos usam a velocidade da dificuldade (`speedFactor`).
- * - 'miniBoss' e 'boss': exatamente um Chefe do perfil correspondente, sem mais nada.
+ * - 'miniBoss' e 'boss': exatamente um Chefe do perfil 
+ode.profile (id), sem mais nada.
  * - 'event' e 'shop': onda vazia.
  * Toda entidade nasce a `minSpawnDistance` ou mais da nave. Os ids comecam em `firstId`.
  * @param {WaveNode} node
@@ -154,7 +156,7 @@ export function generate(node, waveIndex, shipPos, cfg, rng, firstId = 0) {
   let nextId = firstId
 
   if (node.kind === 'miniBoss' || node.kind === 'boss') {
-    const boss = makeBoss(nextId++, node.kind, spawnPosition(shipPos, cfg, rng), cfg)
+    const boss = makeBoss(nextId++, node.profile ?? defaultBossProfile(node.kind, cfg), spawnPosition(shipPos, cfg, rng), cfg)
     return { asteroids: [], enemies: [], boss, nextId }
   }
   if (node.kind !== 'combat') return { asteroids: [], enemies: [], boss: null, nextId }

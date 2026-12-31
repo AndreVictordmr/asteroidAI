@@ -98,28 +98,27 @@
  */
 
 /**
- * Perfil de chefe (8.1). `fanCount` e `ringCount` sao os projeteis de cada padrao.
+ * Perfil de chefe ou mini chefe (8.1, 8.2). Campos comuns abaixo; cada perfil traz, alem deles,
+ * os parametros dos seus padroes (`spiral`, `corners`, `spin`, `diagonals`, `bombs`, `bounce`,
+ * `fans`, `summon`, `phasing`, `wave`, `pull`...), todos em `GameConfig.bosses.<id>`.
  * @typedef {Object} BossProfileConfig
+ * @property {'boss' | 'miniBoss'} tier
+ * @property {string} name Nome exibido.
  * @property {number} radius
  * @property {number} hp
  * @property {number} speed
  * @property {number} accel
  * @property {number} contactDamage
  * @property {number} projectileDamage
- * @property {number} fanCount
- * @property {number} ringCount
+ * @property {number} projectileSpeed
+ * @property {number} projectileRange
  */
 
 /**
- * Chefes: dois perfis e dois padroes de ataque alternados (8.2).
- * @typedef {Object} BossesConfig
- * @property {BossProfileConfig} miniBoss
- * @property {BossProfileConfig} boss
- * @property {number} patternDuration Segundos de cada padrao antes de trocar.
- * @property {number} projectileSpeed
- * @property {number} projectileRange
- * @property {{ spread: number, fireInterval: number }} fan Leque: abertura total (rad) e recarga (s).
- * @property {{ fireInterval: number }} ring Anel: recarga (s).
+ * Chefes: um perfil por id (`scouterMaster`, `attacker`, `motherShip`, `eliteHunter`, `eliteShooter`),
+ * mais `tiers` (ids sorteaveis por nivel) e `stageThresholds` (fracoes de vida que separam as tres
+ * etapas dos chefes). Indexar por id devolve `BossProfileConfig`.
+ * @typedef {Record<string, any>} BossesConfig
  */
 
 /**
@@ -362,17 +361,53 @@ export const GameConfig = deepFreeze({
       projectileRange: 600,
     },
   },
-  // Requisitos 8.1, 8.2: o mini chefe e mais fraco que o chefe. Padroes: leque e anel.
+  // Requisitos 8.1, 8.2: tres chefes (tres etapas por faixa de vida) e dois mini chefes
+  // (variacoes dos inimigos comuns). O mini chefe e mais fraco que qualquer chefe.
   bosses: {
-    miniBoss: { radius: 32, hp: 20, speed: 35, accel: 70, contactDamage: 1, projectileDamage: 1, fanCount: 3, ringCount: 10 },
-    boss: { radius: 48, hp: 50, speed: 50, accel: 90, contactDamage: 2, projectileDamage: 1, fanCount: 5, ringCount: 16 },
-    patternDuration: 5,
-    projectileSpeed: 240,
-    projectileRange: 700,
-    fan: { spread: 0.9, fireInterval: 1 },
-    ring: { fireInterval: 1.8 },
-  },
-  // Requisitos 5.4, 5.5, 19.1, 19.2: tres dificuldades, de 1 a 5 ondas por no.
+    stageThresholds: [2 / 3, 1 / 3],
+    tiers: { boss: ['scouterMaster', 'attacker', 'motherShip'], miniBoss: ['eliteHunter', 'eliteShooter'] },
+    // Chefe 1 (hexagono): etapa 1 aparece e some em espiral; 2 leques dos quatro cantos; 3 parado no meio girando.
+    scouterMaster: {
+      tier: 'boss', name: 'Scouter Master', radius: 44, hp: 60, speed: 60, accel: 120, contactDamage: 2,
+      projectileDamage: 1, projectileSpeed: 240, projectileRange: 700,
+      appearPoints: [{ x: 0.2, y: 0.25 }, { x: 0.8, y: 0.25 }, { x: 0.2, y: 0.75 }, { x: 0.8, y: 0.75 }, { x: 0.5, y: 0.5 }],
+      spiral: { visibleTime: 3, hiddenTime: 1.2, fireInterval: 0.22, arms: 3, turnStep: 0.35 },
+      corners: { fireInterval: 0.8, fanCount: 5, spread: 0.8, inset: 24 },
+      spin: { fireInterval: 0.12, arms: 2, turnStep: 0.28, phaseTime: 4 },
+    },
+    // Chefe 2: etapa 1 parado atirando pelas quinas; 2 bombas que viram destrocos; 3 quica pela tela atirando girando.
+    attacker: {
+      tier: 'boss', name: 'Attacker', radius: 40, hp: 70, speed: 45, accel: 90, contactDamage: 2,
+      projectileDamage: 1, projectileSpeed: 230, projectileRange: 700,
+      diagonals: { fireInterval: 0.7, perCorner: 3, spread: 0.25 },
+      bombs: { fireInterval: 1.8, bombSpeed: 170, fuse: 1.5, debrisCount: 8, debrisSpeed: 190, debrisRange: 320 },
+      bounce: { speed: 200, fireInterval: 0.2, arms: 2, turnStep: 0.3 },
+    },
+    // Chefe 3: corpo grande num lado da tela; etapa 1 leques; 2 leques e chama batedores; 3 some e reaparece nos lados.
+    motherShip: {
+      tier: 'boss', name: 'Nave M\u00e3e', radius: 110, hp: 120, speed: 70, accel: 120, contactDamage: 2,
+      projectileDamage: 1, projectileSpeed: 230, projectileRange: 700, edgeMargin: 70,
+      fans: { fireInterval: 1.4, fanCount: 5, spread: 1.2 },
+      summon: { interval: 6, count: 2, maxAlive: 4, fanInterval: 1.8 },
+      phasing: { visibleTime: 4, hiddenTime: 1.5, fireInterval: 1, fanCount: 3, spread: 0.8 },
+    },
+    // Mini chefe: batedor com Impulso (investida avisada), onda ao fim da investida e atracao.
+    eliteHunter: {
+      tier: 'miniBoss', name: 'Batedor Elite', radius: 28, hp: 25, speed: 90, accel: 200, contactDamage: 1,
+      projectileDamage: 1, projectileSpeed: 120, projectileRange: 600,
+      chaseTime: 2, telegraphTime: 0.6, chargeSpeed: 520, chargeTime: 0.45, recoverTime: 0.8,
+      wave: { count: 16 },
+      pull: { radius: 260, accel: 260 },
+    },
+    // Mini chefe: atirador com tiro meio teleguiado, desvia de tiros e os tiros dele nao somem por alcance.
+    eliteShooter: {
+      tier: 'miniBoss', name: 'Atirador Elite', radius: 28, hp: 22, speed: 80, accel: 220, contactDamage: 1,
+      projectileDamage: 1, projectileSpeed: 260, projectileRange: 6000,
+      preferredDistance: 280, distanceTolerance: 50, fireInterval: 1.1,
+      guidedEvery: 3, guidedSpeed: 160, turnRate: 1.3,
+      dodgeRadius: 160, dodgeSpeed: 200,
+    },
+  },  // Requisitos 5.4, 5.5, 19.1, 19.2: tres dificuldades, de 1 a 5 ondas por no.
   waves: {
     clearDelay: 3,
     minSpawnDistance: 200,
