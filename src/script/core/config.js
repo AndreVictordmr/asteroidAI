@@ -21,6 +21,9 @@
  * @property {{ fixedStep: number, maxFrameTime: number }} time
  * @property {{ width: number, height: number }} arena
  * @property {{ startHp: number, radius: number, multiShotSpread: number, invulnerableDuration: number, stats: ShipStats }} ship
+ * @property {Record<'large' | 'medium' | 'small', { radius: number, hp: number, speedMin: number, speedMax: number }> & { splitAngle: { min: number, max: number } }} asteroids
+ * @property {Record<string, number>} score Pontos por tamanho de asteroide ou tipo de inimigo.
+ * @property {{ projectileRadius: number, asteroidDamage: number, enemyProjectileDamage: number }} collision
  * @property {{ lifetime: number }} powerUp
  * @property {{ everyNWaves: number }} boss
  * @property {{ optionCount: number }} upgrades
@@ -62,6 +65,23 @@ export const GameConfig = deepFreeze({
       dashDuration: 0.15,
       dashCooldownTime: 2,
     },
+  },
+  // Requisito 3.1: tres tamanhos. Velocidade sorteada em [speedMin, speedMax] px/s.
+  asteroids: {
+    large: { radius: 48, hp: 3, speedMin: 30, speedMax: 60 },
+    medium: { radius: 28, hp: 2, speedMin: 50, speedMax: 90 },
+    small: { radius: 14, hp: 1, speedMin: 70, speedMax: 130 },
+    // Requisito 3.2: cada fragmento sai do rumo do pai girado +-delta, com delta
+    // sorteado em [min, max] rad. Como min > 0, as duas direcoes sao sempre distintas.
+    splitAngle: { min: 0.3, max: 0.8 },
+  },
+  // Requisitos 3.4 e 7.3: pontos por alvo destruido (chave = tamanho ou tipo).
+  score: { large: 20, medium: 50, small: 100 },
+  // Colisoes: raio do projetil e dano que a nave sofre (requisito 4.2).
+  collision: {
+    projectileRadius: 3,
+    asteroidDamage: 1,
+    enemyProjectileDamage: 1,
   },
   // Requisito 9.5: o power-up some após 10 s sem ser coletado.
   powerUp: { lifetime: 10 },

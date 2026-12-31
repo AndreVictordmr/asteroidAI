@@ -118,6 +118,7 @@ export function stepShip(ship, input, cfg, dt) {
  * @property {number} range
  * @property {number} piercingLeft
  * @property {number} bouncesLeft
+ * @property {number[]} [hitIds] Ids de alvos ja atingidos ao atravessar (evita acertar o mesmo alvo a cada passo). Ausente vale [].
  * @property {'ship' | 'enemy' | 'drone'} owner
  */
 

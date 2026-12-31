@@ -186,6 +186,14 @@ Resoluções:
 - Nave contra asteroide, inimigo ou projétil inimigo: subtrai dano dos Pontos_de_Vida e ativa invulnerabilidade de 1,5 s, exceto se já estiver invulnerável ou com escudo (4.2, 4.3).
 - Nave contra power-up: aplica o efeito e remove o item (9.2).
 
+Contrato implementado na tarefa 4.2 (`core/collision.js`):
+- `detectCollisions(state, cfg = GameConfig)` devolve `Collision[]` com indices: `projectileAsteroid`, `shipAsteroid` e `shipProjectile` (projetil inimigo). Distancia pelo caminho mais curto com wrap. Projetil com `owner` diferente de `enemy` (nave ou drone) acerta asteroides. Inimigos e power-ups entram nas tarefas 6 e 8.
+- `resolveCollisions(state, hits, rng, cfg = GameConfig)` devolve `{ state, events }` com `explosion`, `shipDamaged` e `runEnded`. Com `phase === 'ended'` nada muda.
+- `GameState` minimo: `{ ship, asteroids, enemies, projectiles, score, phase, nextId }`. `nextId` fornece ids aos fragmentos (`splitAsteroid` devolve fragmentos sem `id`).
+- Projetil que acerta um asteroide: o alvo perde `damage`. Se `piercingLeft > 0`, atravessa (`piercingLeft - 1`, id do alvo em `hitIds`, para nao acertar o mesmo alvo a cada passo). Senao, se `bouncesLeft > 0`, rebate: a velocidade e espelhada pela normal (centro do alvo para o projetil) so se ele estava entrando, o projetil e posto logo fora do alvo e `bouncesLeft - 1`. Senao, e removido. `traveled` nao e zerado ao rebater.
+- O asteroide nao e destruido pelo contato com a nave. Projetil inimigo que atinge a nave e sempre removido. Invulneravel: sem dano.
+- Escudo de impacto (7.4): entra em `applyShipImpact`, antes de subtrair o dano. A reducao de `invulnerableFor` com o tempo fica no `step` da simulacao (12.1).
+
 ### AsteroidSystem
 
 ```ts
@@ -459,10 +467,10 @@ interface ShipStats {
   shieldBlastRadius: number
 }
 
-interface Projectile { pos: Vec2; vel: Vec2; damage: number; traveled: number; range: number; piercingLeft: number; bouncesLeft: number; owner: 'ship' | 'enemy' | 'drone' }
+interface Projectile { pos: Vec2; vel: Vec2; damage: number; traveled: number; range: number; piercingLeft: number; bouncesLeft: number; hitIds?: number[]; owner: 'ship' | 'enemy' | 'drone' }
 
 type AsteroidSize = 'large' | 'medium' | 'small'
-interface Asteroid { pos: Vec2; vel: Vec2; size: AsteroidSize; hp: number; radius: number }
+interface Asteroid { id: number; pos: Vec2; vel: Vec2; size: AsteroidSize; hp: number; radius: number }
 
 interface Enemy { id: number; kind: 'hunter' | 'shooter'; pos: Vec2; vel: Vec2; hp: number; fireCooldown: number }
 interface Boss { profile: 'miniBoss' | 'boss'; pos: Vec2; vel: Vec2; hp: number; maxHp: number; pattern: 0 | 1; patternTimer: number }

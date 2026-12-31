@@ -1,4 +1,4 @@
-# Plano de Implementação: asteroidV0.1
+﻿# Plano de Implementação: asteroidV0.1
 
 ## Visão geral
 
@@ -30,12 +30,12 @@ A partida é uma corrida por um mapa de nós (combate, evento, loja, mini chefe 
   - [x] 3.2 Testes de propriedade: Properties 5 e 7
     - _Requisitos: 2.1, 2.2, 2.4_
 
-- [ ] 4. Asteroides, colisões e dano
-  - [ ] 4.1 Implementar `splitAsteroid`
+- [x] 4. Asteroides, colisões e dano
+  - [x] 4.1 Implementar `splitAsteroid`
     - _Requisitos: 3.1, 3.2, 3.3_
-  - [ ] 4.2 Implementar `detectCollisions` e `resolveCollisions` (círculos, com wrap), dano, invulnerabilidade de 1,5 s e fim de partida. Incluir rebatida de projétil (`bouncesLeft`) quando o valor for maior que zero
+  - [x] 4.2 Implementar `detectCollisions` e `resolveCollisions` (círculos, com wrap), dano, invulnerabilidade de 1,5 s e fim de partida. Incluir rebatida de projétil (`bouncesLeft`) quando o valor for maior que zero
     - _Requisitos: 2.3, 3.4, 4.1, 4.2, 4.3, 4.4, 6.15_
-  - [ ] 4.3 Testes de propriedade: Properties 6, 8, 9, 11 e 12
+  - [x] 4.3 Testes de propriedade: Properties 6, 8, 9, 11 e 12
     - _Requisitos: 2.3, 3.2, 3.3, 3.4, 4.2 a 4.4_
 
 - [ ] 5. Checkpoint: rodar `npm test` e confirmar que tudo passa. Dúvidas, perguntar ao autor.
@@ -130,3 +130,4 @@ A partida é uma corrida por um mapa de nós (combate, evento, loja, mini chefe 
 - Valores numéricos de balanceamento são iniciais e ajustáveis em `GameConfig`.
 - Escudo é subcategoria de Ajuda (22.6). O catálogo de eventos fica vazio até o autor definir.
 - Novos arquivos do núcleo: `core/models.js`, `core/build.js`, `core/map.js`, `core/run.js`, `core/events.js`. `core/upgrades.js` e `core/shop.js` do `structure.md` passam a ser `core/build.js` e `core/shop.js` (loja permanente).
+
