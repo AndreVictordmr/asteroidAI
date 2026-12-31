@@ -230,7 +230,7 @@ export function createRenderer(canvas, cfg) {
     const lines = [
       ...help,
       `vida ${ship.hp} / ${ship.maxHp}   pontos ${state.score}`,
-      `nó: ${node.name}   onda ${node.wave} / ${node.wavesTotal}   asteroides ${state.asteroids.length}   inimigos ${state.enemies.length}`,
+      `${node.name}   onda ${node.wave} / ${node.wavesTotal}   asteroides ${state.asteroids.length}   inimigos ${state.enemies.length}`,
       `velocidade ${speed.toFixed(0)} / ${ship.stats.maxSpeed} px/s`,
       `tiro: ${overheat > 0 ? 'SUPERAQUECIDO ' + overheat.toFixed(1) + ' s' : fireCooldown > 0 ? 'recarregando ' + fireCooldown.toFixed(2) + ' s' : 'pronto'}`,
       `impulso: ${dashTimer > 0 ? 'em surto' : dashCooldown > 0 ? 'recarregando ' + dashCooldown.toFixed(2) + ' s' : 'pronto'}`,
@@ -263,6 +263,16 @@ export function createRenderer(canvas, cfg) {
       ctx.fillText(overheat > 0 ? 'superaquecido' : 'calor', x0 + bw + 8, y0 + 9)
     }
 
+    // Aviso entre ondas: mostra a contagem para a próxima onda nascer.
+    const timer = /** @type {{ waveTimer?: number }} */ (state).waveTimer ?? 0
+    if (state.phase === 'waveCleared') {
+      ctx.fillStyle = '#9fd'
+      ctx.font = '28px monospace'
+      ctx.textAlign = 'center'
+      ctx.fillText('Onda concluída', width / 2, height / 2 - 10)
+      ctx.font = '18px monospace'
+      ctx.fillText(`próxima onda em ${Math.ceil(timer)}`, width / 2, height / 2 + 20)
+    }
     if (state.phase === 'ended') {
       ctx.fillStyle = '#f66'
       ctx.font = '32px monospace'
@@ -308,10 +318,18 @@ export function createRenderer(canvas, cfg) {
       ctx.fillStyle = '#9ab'
       menu.lines.forEach((t, i) => ctx.fillText(t, width / 2, 140 + i * 24))
       const top = 140 + menu.lines.length * 24 + 30
-      menu.options.forEach((o, i) => {
+      // Rolagem: mostra só uma janela de opções que acompanha a selecionada.
+      const rows = Math.max(3, Math.floor((height - 60 - top) / 28))
+      const first = Math.min(Math.max(0, selected - Math.floor(rows / 2)), Math.max(0, menu.options.length - rows))
+      const shown = menu.options.slice(first, first + rows)
+      shown.forEach((o, k) => {
+        const i = first + k
         ctx.fillStyle = o.disabled ? '#556' : i === selected ? '#ff6' : '#cde'
-        ctx.fillText(`${i === selected ? '> ' : '  '}${o.label}`, width / 2, top + i * 28)
+        ctx.fillText(`${i === selected ? '> ' : '  '}${o.label}`, width / 2, top + k * 28)
       })
+      ctx.fillStyle = '#667'
+      if (first > 0) ctx.fillText('▲ mais acima', width / 2, top - 22)
+      if (first + rows < menu.options.length) ctx.fillText(`▼ mais abaixo (${menu.options.length - first - rows})`, width / 2, top + rows * 28)
       ctx.fillStyle = '#667'
       ctx.font = '13px monospace'
       ctx.fillText('setas: escolher   Enter: confirmar   Esc: voltar', width / 2, height - 20)

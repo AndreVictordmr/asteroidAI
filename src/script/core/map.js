@@ -51,6 +51,15 @@ export function generateMap(cfg, rng) {
 
   /** @type {MapNode[]} */
   const nodes = []
+
+  /** Faz do nó um combate da dificuldade da camada, com o número de ondas sorteado. @param {MapNode} node */
+  function toCombat(node) {
+    const level = /** @type {1 | 2 | 3} */ (Math.min(3, Math.max(1, m.difficultyByLayer[node.layer] ?? 1)))
+    const spec = difficultySpec(level, cfg)
+    node.kind = 'combat'
+    node.difficulty = level
+    node.waves = spec.minWaves + pickIndex(spec.maxWaves - spec.minWaves + 1, rng)
+  }
   /** @type {number[][]} */
   const layers = []
   for (let layer = 0; layer <= last; layer++) {
@@ -68,10 +77,7 @@ export function generateMap(cfg, rng) {
       /** @type {MapNode} */
       const node = { id: nodes.length, layer, kind, next: [] }
       if (kind === 'combat') {
-        const level = /** @type {1 | 2 | 3} */ (Math.min(3, Math.max(1, m.difficultyByLayer[layer] ?? 1)))
-        const spec = difficultySpec(level, cfg)
-        node.difficulty = level
-        node.waves = spec.minWaves + pickIndex(spec.maxWaves - spec.minWaves + 1, rng)
+        toCombat(node)
       } else if (kind === 'miniBoss' || kind === 'boss') {
         node.waves = 1
       }
@@ -103,6 +109,12 @@ export function generateMap(cfg, rng) {
     from.forEach((id, i) => {
       nodes[id].next = [...links[i]].sort((a, b) => a - b).map((j) => to[j])
     })
+  }
+
+  // Um evento nunca leva direto a outro evento: o destino vira combate (as camadas vêm em ordem).
+  for (const node of nodes) {
+    if (node.kind !== 'event') continue
+    for (const id of node.next) if (nodes[id].kind === 'event') toCombat(nodes[id])
   }
 
   return { nodes, startId: layers[0][0], bossId: layers[last][0] }

@@ -13,3 +13,5 @@ Registro de erros do projeto. Leia antes de mexer em build, telas ou testes. Acr
 - **Testes de propriedade antigos podem fixar regra velha.** Ao mudar uma regra, procure o teste que a afirma e atualize de propósito.
 - **Ordem de prioridade do autor:** mecânicas (fundação), depois sistemas, depois design, e só então <registro>. Não misturar camadas nem abrir frentes novas antes de fechar a atual. O Boss é uma Arena com mecânica própria, não uma tela.
 - **Gravar arquivos só com [IO.File]::WriteAllText e UTF8Encoding($false).** Set-Content e Out-File sem cuidado gravam em ANSI ou com BOM, e uma releitura como UTF-8 troca os acentos por ? de forma irreversível (aconteceu em ounce.sim.test.js).
+- **Crase em string com aspas duplas do PowerShell vira escape** (`n é quebra de linha, `t é tab). Ao gerar código com template literal do JavaScript, use here-string com aspas simples (@'...'@) e confira o resultado com 
+pm run build antes de dizer que terminou.

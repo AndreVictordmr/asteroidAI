@@ -71,9 +71,11 @@ describe('Propriedades: superaquecimento e esfera', () => {
               expect(close(ship.heat, heat)).toBe(true)
             }
           } else {
-            // Sem disparar: o calor nao aumenta e cai por heatDecay.
+            // Sem disparar neste passo: o calor nao aumenta. Com o gatilho solto cai por heatDecay;
+            // com o gatilho apertado (esperando a recarga) ele se mantem, para acumular.
             expect(ship.heat).toBeLessThanOrEqual(prev.heat)
-            expect(close(ship.heat, Math.max(0, prev.heat - s.heatDecay * dt))).toBe(true)
+            const expected = fire ? prev.heat : Math.max(0, prev.heat - s.heatDecay * dt)
+            expect(close(ship.heat, expected)).toBe(true)
             expect(ship.overheatTimer).toBe(0)
           }
         }

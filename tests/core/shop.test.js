@@ -5,7 +5,7 @@ import { initialProgress } from '../../src/script/core/progress.js'
 
 const ups = cfg.upgrades.catalog
 const models = cfg.models
-const rich = { ...initialProgress(), balance: 1000 }
+const rich = { ...initialProgress(), balance: 1000, shopUnlocked: ['sphere', 'bulwark', 'multiShot'] }
 
 describe('priceOf', () => {
   it('modelo usa price; melhoria usa a raridade; desconhecido é null', () => {
@@ -33,7 +33,7 @@ describe('purchase (11.2 a 11.4, 11.8)', () => {
     }
   })
   it('saldo insuficiente recusa sem alterar o progresso', () => {
-    const p = { ...initialProgress(), balance: 10 }
+    const p = { ...initialProgress(), balance: 10, shopUnlocked: ['sphere'] }
     const copy = structuredClone(p)
     expect(purchase(p, { kind: 'upgrade', id: 'sphere' }, ups, models)).toEqual({ ok: false, reason: 'insufficientFunds' })
     expect(p).toEqual(copy)

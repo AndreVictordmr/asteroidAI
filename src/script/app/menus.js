@@ -1,6 +1,7 @@
 import { GameConfig } from '../core/config.js'
 import { nextNodes } from '../core/map.js'
 import { rerollCost } from '../core/build.js'
+import { shopListing } from '../core/shop.js'
 
 /**
  * Modelo de tela (view-model) das telas que não são o combate. Puro: lê a sessão e devolve
@@ -18,12 +19,27 @@ import { rerollCost } from '../core/build.js'
  * @property {MenuOption[]} options
  */
 
-const NODE_NAMES = { combat: 'Combate', event: 'Evento', shop: 'Loja', miniBoss: 'Mini chefe', boss: 'Chefe' }
+const RARITY = { common: 'comum', uncommon: 'incomum', rare: 'rara', epic: 'épica', legendary: 'lendária' }
+const NODE_NAMES = { combat: 'Fase', event: 'Evento', shop: 'Loja', miniBoss: 'Mini chefe', boss: 'Chefe' }
 
-/** @param {import('../core/map.js').MapNode} n */
-function nodeLabel(n) {
-  const diff = n.kind === 'combat' && n.difficulty ? ` (dificuldade ${n.difficulty})` : ''
-  return `${NODE_NAMES[n.kind]}${diff}`
+/**
+ * Número da próxima Fase: fases (combates comuns) concluídas na corrida + 1. Chefe e mini chefe
+ * não são fases e não entram na conta.
+ * @param {{ map: import('../core/map.js').GameMap, completedNodeIds: number[] }} run
+ * @returns {number}
+ */
+export function phaseNumber(run) {
+  return run.completedNodeIds.filter((id) => run.map.nodes[id].kind === 'combat').length + 1
+}
+
+/**
+ * Nome do nó para o jogador: "Fase N" para combate comum, nome próprio para os demais.
+ * @param {import('../core/map.js').MapNode} n
+ * @param {number} phase Número da próxima fase.
+ */
+export function nodeLabel(n, phase) {
+  if (n.kind !== 'combat') return NODE_NAMES[n.kind]
+  return `Fase ${phase}${n.difficulty ? ` (dificuldade ${n.difficulty})` : ''}`
 }
 
 /**
@@ -47,6 +63,7 @@ export function buildMenu(s, cfg = GameConfig) {
         options: [
           { label: 'Jogar', run: () => m.send('play') },
           { label: 'Loja permanente', run: () => m.send('openShop') },
+          { label: 'Conquistas', run: () => m.send('openAchievements') },
           { label: 'Configuração', run: () => m.send('openConfig') },
         ],
       }
@@ -63,32 +80,63 @@ export function buildMenu(s, cfg = GameConfig) {
         ],
       }
     case 'permanentShop': {
-      const owned = s.progress.unlockedUpgrades
-      const items = [
-        ...catalog.filter((u) => !owned.includes(u.id)).map((u) => ({ kind: /** @type {const} */ ('upgrade'), id: u.id, label: u.name, price: cfg.permanentShop.priceByRarity[u.rarity] })),
-        ...cfg.models.filter((md) => !s.progress.unlockedModels.includes(md.id)).map((md) => ({ kind: /** @type {const} */ ('model'), id: md.id, label: `Nave ${md.name}`, price: md.price })),
-      ]
+      // À venda: o que as conquistas liberaram. Comprados saem da lista e vão para "Comprados".
+      const { forSale, bought } = shopListing(s.progress, cfg)
       return {
         title: 'Loja permanente',
-        lines: [`Saldo: ${s.progress.balance}`, items.length ? '' : 'Tudo já foi liberado.'],
+        lines: [
+          `Saldo: ${s.progress.balance}`,
+          forSale.length ? 'À venda (liberado por conquistas):' : 'Nada à venda. Cumpra conquistas para liberar itens.',
+          ...(bought.length ? [`Já comprados: ${bought.map((b) => b.name).join(', ')}`] : []),
+        ],
         options: [
-          ...items.map((it) => ({ label: `${it.label} (${it.price})`, disabled: it.price > s.progress.balance, run: () => s.buyPermanent({ kind: it.kind, id: it.id }) })),
+          ...forSale.map((it) => ({
+            label: `${it.kind === 'model' ? 'Nave ' : ''}${it.name} (${it.price})`,
+            disabled: it.price > s.progress.balance,
+            run: () => s.buyPermanent({ kind: it.kind, id: it.id }),
+          })),
           back,
         ],
       }
     }
-    case 'cutscene':
-      return { title: 'Invasão', lines: ['Asteroides e naves hostis cercam o setor.', 'Abra caminho até o chefe.'], options: [{ label: 'Continuar', run: () => s.finishCutscene() }] }
+    case 'achievements': {
+      const got = s.progress.achievements
+      const name = (/** @type {string} */ id) => cfg.upgrades.catalog.find((u) => u.id === id)?.name ?? cfg.models.find((md) => md.id === id)?.name ?? id
+      return {
+        title: 'Conquistas',
+        lines: cfg.achievements.map((a) => `${got.includes(a.id) ? '[x]' : '[ ]'} ${a.name}: ${a.description} (libera ${a.unlocks.map(name).join(', ')})`),
+        options: [back],
+      }
+    }    case 'cutscene':
+      return {
+        title: 'ALERTA DE INVASÃO',
+        lines: [
+          'Eles vieram sem aviso. Primeiro, os satélites caíram.',
+          'Depois, o céu escureceu.',
+          '',
+          'Agora, a última linha de defesa da humanidade está em suas mãos.',
+          'Assuma o controle do caça Aegis-09, desvie do enxame',
+          'e impeça que a órbita seja rompida.',
+          '',
+          'Prepare-se para decolar.',
+        ],
+        options: [{ label: 'Decolar', run: () => s.finishCutscene() }],
+      }
     case 'reward': {
       const r = s.reward
-      const text = !r ? 'Nenhuma recompensa.' : r.kind === 'coins' ? `Você ganhou ${r.amount} moedas.` : `${r.evolved ? 'Melhoria evoluída' : 'Nova melhoria'}: ${name(r.id)}`
-      return { title: 'Recompensa', lines: [text], options: [{ label: 'Continuar', run: () => s.acceptReward() }] }
+      const lines = [`Moedas ganhas: ${s.nodeGain}${r?.kind === 'coins' ? `  (inclui ${r.amount} de bônus)` : ''}`]
+      if (r?.kind === 'upgrade') lines.push(`${r.evolved ? 'Melhoria evoluída' : 'Nova melhoria'}: ${name(r.id)}`)
+      else if (r) lines.push('Desta vez a recompensa foi só em moedas.')
+      if (run) lines.push(`Total: ${run.coins} moedas`)
+      const kind = run?.map.nodes[run.currentNodeId]?.kind
+      const title = kind === 'miniBoss' ? 'Mini chefe derrotado!' : kind === 'boss' ? 'Chefe derrotado!' : 'Fase concluída!'
+      return { title, lines, options: [{ label: 'Continuar', run: () => s.acceptReward() }] }
     }
     case 'map': {
-      const options = run ? nextNodes(run.map, run.currentNodeId).map((n) => ({ label: nodeLabel(n), run: () => s.enterNode(n.id) })) : []
+      const options = run ? nextNodes(run.map, run.currentNodeId).map((n) => ({ label: nodeLabel(n, phaseNumber(run)), run: () => s.enterNode(n.id) })) : []
       return {
         title: 'Mapa',
-        lines: [run ? `Moedas: ${run.coins}   Pontos: ${run.score}   Vida: ${run.ship.hp}/${run.ship.maxHp}` : '', `Build: ${buildText()}`, 'Escolha o próximo nó:'],
+        lines: [run ? `Moedas: ${run.coins}   Pontos: ${run.score}   Vida: ${run.ship.hp}/${run.ship.maxHp}` : '', `Build: ${buildText()}`, 'Escolha o próximo destino:'],
         options: [...options, { label: 'Info da nave', run: () => m.send('openInfo') }, { label: 'Configuração', run: () => m.send('openConfig') }],
       }
     }
@@ -101,7 +149,21 @@ export function buildMenu(s, cfg = GameConfig) {
       }
     }
     case 'config':
-      return { title: 'Configuração', lines: ['Volume, tela e controles: em breve.'], options: [back] }
+      return {
+        title: 'Configuração',
+        lines: [
+          'CONTROLES',
+          'Girar: A / D ou setas esquerda e direita',
+          'Propulsão: W ou seta para cima',
+          'Tiro: Espaço',
+          'Impulso: Shift',
+          'Pausa: Esc',
+          'Menus: setas para escolher, Enter confirma, Esc volta',
+          '',
+          'Volume e tela: em breve.',
+        ],
+        options: [back],
+      }
     case 'shop': {
       const stock = s.stock
       const coins = run?.coins ?? 0
@@ -117,12 +179,28 @@ export function buildMenu(s, cfg = GameConfig) {
     }
     case 'event': {
       const ev = s.event
-      const firstMod = run?.build.map((e) => e.id).find((id) => catalog.find((u) => u.id === id)?.group === 'modification')
-      return {
-        title: ev ? ev.title : 'Evento',
-        lines: [ev ? ev.description : 'Nada acontece por aqui.'],
-        options: ev ? ev.options.map((o, i) => ({ label: o.label, run: () => s.chooseEventOption(i, { removeId: firstMod }) })) : [{ label: 'Continuar', run: () => s.chooseEventOption(-1) }],
+      const coins = run?.coins ?? 0
+      if (s.treasure) {
+        return {
+          title: 'Tesouro abandonado',
+          lines: ['Escolha uma melhoria (só dá para levar uma):'],
+          options: s.treasure.map((it, i) => ({ label: `${it.name} [${RARITY[it.rarity] ?? it.rarity}]: ${it.description}`, run: () => s.takeTreasure(i) })),
+        }
       }
+      const mods = run ? run.build.map((e) => e.id).filter((id) => catalog.find((u) => u.id === id)?.group === 'modification') : []
+      /** @type {MenuOption[]} */
+      const options = []
+      ev?.options.forEach((o, i) => {
+        const broke = (o.cost ?? 0) > coins
+        if (o.effect.kind === 'swapMod') {
+          // Uma opção por Modificação instalada: o jogador escolhe qual trocar.
+          if (mods.length === 0) options.push({ label: `${o.label} (nenhuma modificação instalada)`, disabled: true, run: () => false })
+          for (const id of mods) options.push({ label: `${o.label}: trocar ${name(id)}`, disabled: broke, run: () => s.chooseEventOption(i, { removeId: id }) })
+        } else {
+          options.push({ label: o.label, disabled: broke, run: () => s.chooseEventOption(i) })
+        }
+      })
+      return { title: ev?.title ?? 'Evento', lines: [ev?.description ?? '', `Moedas: ${coins}`], options }
     }
     case 'pause':
       return {
@@ -134,7 +212,7 @@ export function buildMenu(s, cfg = GameConfig) {
       const sm = s.summary
       return {
         title: sm?.victory ? 'Vitória!' : 'Fim da partida',
-        lines: sm ? [`Nós concluídos: ${sm.nodesCompleted}`, `Pontos: ${sm.score}${sm.newRecord ? '  (novo recorde!)' : ''}`, `Moedas guardadas no saldo: ${sm.coinsLeft}`] : [],
+        lines: sm ? [`Etapas concluídas: ${sm.nodesCompleted}`, `Pontos: ${sm.score}${sm.newRecord ? '  (novo recorde!)' : ''}`, `Moedas guardadas no saldo: ${sm.coinsLeft}`, ...s.newAchievements.map((a) => `Conquista: ${a.name}`)] : [],
         options: [{ label: 'Voltar ao menu', run: () => s.closeSummary() }],
       }
     }

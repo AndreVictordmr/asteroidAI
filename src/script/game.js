@@ -6,14 +6,25 @@ import { createRng } from './core/rng.js'
 import { createGameLoop } from './app/loop.js'
 import { createSaveSystem } from './app/save.js'
 import { createSession } from './app/session.js'
-import { buildMenu } from './app/menus.js'
+import { buildMenu, phaseNumber, nodeLabel } from './app/menus.js'
 import { createKeyboardInput } from './adapters/input.js'
 import { createRenderer } from './adapters/renderer.js'
 import { createLocalStorageAdapter } from './adapters/storage.js'
+import { fitScale } from './app/settings.js'
+import settings from '../assets/conf/settings.json'
 
 const HELP = ['girar A/D ou setas, propulsão W, tiro Espaço, impulso Shift, pausa Esc']
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
+// Escala: a arena cabe na janela (26.1), sem rolagem da página.
+function fit() {
+  const s = fitScale({ width: window.innerWidth, height: window.innerHeight }, GameConfig.arena, settings.screen)
+  canvas.style.width = `${GameConfig.arena.width * s}px`
+  canvas.style.height = `${GameConfig.arena.height * s}px`
+}
+window.addEventListener('resize', fit)
+fit()
+
 const input = createKeyboardInput(window)
 const renderer = createRenderer(canvas, GameConfig)
 // Fora do núcleo, a semente pode vir do relógio.
@@ -69,7 +80,7 @@ const loop = createGameLoop({
       renderer.render({
         state: run,
         input: input.read(),
-        node: { name: node.kind, wave: run.waveIndex + 1, wavesTotal: run.wavesTotal },
+        node: { name: nodeLabel(node, phaseNumber(run)), wave: run.waveIndex + 1, wavesTotal: run.wavesTotal },
         help: HELP,
       })
       return

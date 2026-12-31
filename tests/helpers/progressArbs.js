@@ -5,6 +5,9 @@ import { GameConfig } from '../../src/script/core/config.js'
 export const UPGRADE_IDS = GameConfig.upgrades.catalog.map((u) => u.id)
 export const MODEL_IDS = GameConfig.models.map((m) => m.id)
 export const STANDARD_ID = MODEL_IDS[0]
+export const ACHIEVEMENT_IDS = GameConfig.achievements.map((a) => a.id)
+/** Ids que podem estar em shopUnlocked (melhorias e modelos). */
+export const SHOP_IDS = [...UPGRADE_IDS, ...MODEL_IDS]
 
 /** Inteiro >= 0 nos limites (zero, grande) e no meio. */
 export const nonNegIntArb = fc.oneof(
@@ -19,6 +22,18 @@ export const progressArb = fc.record({
   unlockedUpgrades: fc.oneof(fc.constant(UPGRADE_IDS), fc.constant([]), fc.subarray(UPGRADE_IDS)),
   unlockedModels: fc.subarray(MODEL_IDS.slice(1)).map((rest) => [STANDARD_ID, ...rest]),
   highScore: nonNegIntArb,
+  stats: fc.record({
+    runsPlayed: nonNegIntArb,
+    runsWon: nonNegIntArb,
+    asteroids: nonNegIntArb,
+    enemies: nonNegIntArb,
+    miniBosses: nonNegIntArb,
+    bosses: nonNegIntArb,
+    nodesCompleted: nonNegIntArb,
+    bestScore: nonNegIntArb,
+  }),
+  achievements: fc.subarray(ACHIEVEMENT_IDS),
+  shopUnlocked: fc.subarray(SHOP_IDS),
 })
 
 /** Texto qualquer (inclui JSON bem formado de outro tipo e lixo). */
@@ -57,6 +72,19 @@ export const corruptionArb = progressArb.chain((p) => {
       fc.constantFrom('texto', 7, null, {}).map((v) => withValue(f, v)),
     ),
     fc.constant(withValue('unlockedModels', [])),
+    fc.constantFrom('achievements', 'shopUnlocked').chain((f) =>
+      fc.constantFrom('naoExiste', '', 7, null, 'texto').map((v) => withValue(f, [v])),
+    ),
+    fc.constantFrom('stats', 'achievements', 'shopUnlocked').chain((f) => fc.constantFrom('x', 3, null, true).map((v) => withValue(f, v))),
+    fc.constantFrom(...Object.keys(base.stats)).chain((k) =>
+      fc.constantFrom(-1, 1.5, '3', null).map((v) => ({ bad: { ...base, stats: { ...base.stats, [k]: v } }, field: 'stats' })),
+    ),
+    fc.constantFrom(...Object.keys(base.stats)).map((k) => {
+      const s = { ...base.stats }
+      delete s[k]
+      return { bad: { ...base, stats: s }, field: 'stats' }
+    }),
+    fc.constant(withValue('achievements', [ACHIEVEMENT_IDS[0], ACHIEVEMENT_IDS[0]])),
     fc.constant(withValue('unlockedUpgrades', [UPGRADE_IDS[0], UPGRADE_IDS[0]])),
   )
 })

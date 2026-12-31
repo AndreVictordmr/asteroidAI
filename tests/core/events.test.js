@@ -11,9 +11,10 @@ const withBuild = (build) => ({ ...base, build, coins: 50 })
 const opt = (effect) => ({ label: 'x', effect })
 
 describe('rollEvent', () => {
-  it('catálogo de configuração começa vazio e rollEvent devolve null (20.4)', () => {
-    expect(GameConfig.events).toEqual([])
-    expect(rollEvent(GameConfig.events, createRng(1))).toBeNull()
+  it('catálogo de configuração tem eventos úteis (conserto, troca, tesouro) e nunca sorteia null', () => {
+    expect(GameConfig.events.map((e) => e.id)).toEqual(['repair', 'modSwap', 'treasure'])
+    for (let s = 1; s <= 20; s++) expect(rollEvent(GameConfig.events, createRng(s))).not.toBeNull()
+    expect(rollEvent([], createRng(1))).toBeNull()
   })
 
   it('sorteia um evento do catálogo', () => {

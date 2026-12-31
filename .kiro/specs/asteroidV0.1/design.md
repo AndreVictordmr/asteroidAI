@@ -858,3 +858,11 @@ A propriedade de testes baseados em propriedades é adequada aqui porque o núcl
 
 - Um teste de carga com 100 entidades mede o tempo médio de `Simulation.step` e do desenho e confere o orçamento de 16,6 ms por quadro (16.1). O hardware mínimo de referência é definido na fase de implementação.
 - A latência de entrada (16.2) é verificada por teste de exemplo: a tecla lida no quadro N afeta a nave no estado do quadro N ou N+1.
+
+## Ajustes de jogabilidade (sessão de design)
+- Calor acumulativo: ireShip só aplica heatDecay com o gatilho solto; com o gatilho apertado, o calor se mantém entre disparos até superaquecer.
+- Eventos: EventOption ganha cost? (moeda) e os efeitos 
+one e 	reasure. ollEvent(catalog, rng, run?, upgrades?) só sorteia eventos com alguma opção útil. ollTreasure devolve 3 melhorias. pplyEventOption só cobra o preço se algo mudou. O mapa nunca liga evento a evento (generateMap).
+- Aviso entre ondas: waves.clearDelay é 3 s e o renderer mostra a contagem.
+- Conquistas: ProgressData ganha stats, chievements e shopUnlocked (save antigo sem eles usa os padrões). GameConfig.achievements lista 10 conquistas (stat, tLeast, unlocks). pplyRunToProgress (core/achievements.js) soma as estatísticas da corrida e libera os itens na loja permanente; a sessão conta destruições pelos eventos explosion e ossDefeated. shopListing separa orSale e ought; purchase recusa item não liberado (locked). Tela de Conquistas no menu.
+- Nomes na interface: combate comum é Fase N (N = fases concluídas + 1); mini chefe e chefe têm nome próprio e não contam como fase. Texto de introdução: ALERTA DE INVASÃO (caça Aegis-09).

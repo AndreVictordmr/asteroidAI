@@ -15,13 +15,57 @@ import { refreshShip } from './run.js'
 
 /**
  * Sorteia um evento do catálogo (20.1). Devolve `null` se o catálogo está vazio (20.4).
+ * Com un, só sorteia eventos que têm alguma opção útil (cura com vida faltando, troca com Modificação instalada).
  * @param {EventDef[]} catalog
  * @param {import('./rng.js').Rng} rng
+ * @param {RunState} [run]
+ * @param {BuildUpgrade[]} [upgrades]
  * @returns {EventDef | null}
  */
-export function rollEvent(catalog, rng) {
+export function rollEvent(catalog, rng, run, upgrades = GameConfig.upgrades.catalog) {
   if (catalog.length === 0) return null
-  return catalog[Math.min(catalog.length - 1, Math.floor(rng.next() * catalog.length))]
+  // Evento só entra no sorteio se alguma opção pode ter efeito agora (nunca "nada acontece").
+  const usable = run ? catalog.filter((ev) => ev.options.some((o) => canUse(run, o, upgrades))) : catalog
+  const pool = usable.length > 0 ? usable : catalog
+  return pool[Math.min(pool.length - 1, Math.floor(rng.next() * pool.length))]
+}
+
+/**
+ * Uma opção tem efeito possível agora: cura só com vida faltando, troca e remoção só com Modificação
+ * instalada, melhorias sempre. "Nenhum efeito" não conta.
+ * @param {RunState} run
+ * @param {EventOption} opt
+ * @param {BuildUpgrade[]} upgrades
+ * @returns {boolean}
+ */
+function canUse(run, opt, upgrades) {
+  const fx = opt.effect
+  if (fx.kind === 'none') return false
+  if (fx.kind === 'heal') return run.ship.hp < run.ship.maxHp
+  if (fx.kind === 'swapMod' || fx.kind === 'remove') {
+    return run.build.some((e) => upgrades.find((u) => u.id === e.id)?.group === 'modification')
+  }
+  return true
+}
+
+/**
+ * Sorteia até `count` melhorias diferentes para o baú do tesouro: liberadas e que a build aceita
+ * (slot livre, requisito cumprido). Menos que `count` só se não houver candidatos suficientes.
+ * @param {RunState} run
+ * @param {string[]} unlocked
+ * @param {BuildUpgrade[]} catalog
+ * @param {import('./rng.js').Rng} rng
+ * @param {number} [count]
+ * @returns {BuildUpgrade[]}
+ */
+export function rollTreasure(run, unlocked, catalog, rng, count = 3) {
+  const model = getModel(run.modelId, GameConfig)
+  const pool = catalog.filter((u) => unlocked.includes(u.id) && canGrant(run.build, u, catalog, model))
+  const picked = []
+  while (picked.length < count && pool.length > 0) {
+    picked.push(pool.splice(Math.min(pool.length - 1, Math.floor(rng.next() * pool.length)), 1)[0])
+  }
+  return picked
 }
 
 /**
@@ -54,6 +98,15 @@ function pickOne(list, rng) {
  * @returns {RunState}
  */
 export function applyEventOption(run, opt, choice, unlocked, catalog, rng) {
+  const cost = opt.cost ?? 0
+  if (cost > run.coins) return run
+  const out = applyEffect(run, opt, choice, unlocked, catalog, rng)
+  // O preço só é cobrado se a opção mudou alguma coisa.
+  return cost > 0 && out !== run ? { ...out, coins: out.coins - cost } : out
+}
+
+/** @param {RunState} run @param {EventOption} opt @param {{ removeId?: string }} choice @param {string[]} unlocked @param {BuildUpgrade[]} catalog @param {import('./rng.js').Rng} rng @returns {RunState} */
+function applyEffect(run, opt, choice, unlocked, catalog, rng) {
   const model = getModel(run.modelId, GameConfig)
   const fx = opt.effect
   const installedMod = () => {

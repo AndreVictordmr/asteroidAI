@@ -95,7 +95,7 @@ describe('Moeda, saldo e loja permanente (propriedades)', () => {
           // Modelo padrão é sempre liberado: só testamos itens que de fato estão fora da lista.
           fc.pre(!listOf(base, item).includes(item.id) && (item.kind !== 'model' || item.id !== MODEL_IDS[0]))
           const cost = price(item)
-          const start = { ...base, balance: cost + extra }
+          const start = { ...base, balance: cost + extra, shopUnlocked: [item.id] }
           const r = purchase(start, item, upgrades, models)
           expect(r.ok).toBe(true)
           expect(r.progress.balance).toBe(extra)
@@ -115,7 +115,7 @@ describe('Moeda, saldo e loja permanente (propriedades)', () => {
       fc.property(progressArb, itemArb, fc.nat({ max: 5000 }), (p, item, bal) => {
         const owned = listOf(p, item).includes(item.id)
         const cost = price(item)
-        const start = owned ? p : { ...p, balance: Math.min(bal, cost - 1) }
+        const start = owned ? p : { ...p, balance: Math.min(bal, cost - 1), shopUnlocked: [item.id] }
         fc.pre(owned || cost > 0)
         const snapshot = JSON.parse(JSON.stringify(start))
         const r = purchase(start, item, upgrades, models)

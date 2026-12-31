@@ -86,6 +86,6 @@ describe('sessão: fluxo de telas ligado ao núcleo', () => {
     session.machine.send('openShop')
     const out = session.buyPermanent({ kind: 'upgrade', id: 'pierce' })
     expect(out.ok).toBe(false) // saldo inicial é zero
-    expect(out.reason).toBe('insufficientFunds')
+    expect(out.reason).toBe('locked') // sem conquista, o item nao esta a venda
   })
 })

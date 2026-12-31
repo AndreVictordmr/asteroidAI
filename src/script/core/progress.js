@@ -8,6 +8,9 @@ import { GameConfig } from './config.js'
  * @property {string[]} unlockedUpgrades Ids de melhorias liberadas, sem repeticao.
  * @property {string[]} unlockedModels Ids de modelos liberados, sem repeticao. Sempre inclui 'standard'.
  * @property {number} highScore Recorde, inteiro >= 0.
+ * @property {import('./config.js').ProgressStats} stats Estatisticas acumuladas entre partidas (inteiros >= 0).
+ * @property {string[]} achievements Ids de conquistas obtidas, sem repeticao.
+ * @property {string[]} shopUnlocked Ids de melhorias e modelos que as conquistas colocaram a venda, sem repeticao.
  *
  * @typedef {{ field: string, message: string }} ParseError
  * @typedef {{ ok: true, data: ProgressData } | { ok: false, error: ParseError }} ParseResult
@@ -15,6 +18,9 @@ import { GameConfig } from './config.js'
 
 /** Versao atual do formato salvo. */
 export const PROGRESS_VERSION = 2
+
+/** Nomes das estatisticas acumuladas, na ordem em que sao gravadas. */
+export const STAT_KEYS = /** @type {const} */ (['runsPlayed', 'runsWon', 'asteroids', 'enemies', 'miniBosses', 'bosses', 'nodesCompleted', 'bestScore'])
 
 /**
  * Progresso de quem nunca jogou (12.2): saldo e recorde zero, so o liberado por padrao.
@@ -28,7 +34,18 @@ export function initialProgress(cfg = GameConfig) {
     unlockedUpgrades: [...cfg.progress.defaultUnlockedUpgrades],
     unlockedModels: [...cfg.progress.defaultUnlockedModels],
     highScore: 0,
+    stats: emptyStats(),
+    achievements: [],
+    shopUnlocked: [],
   }
+}
+
+/**
+ * Estatisticas zeradas.
+ * @returns {import('./config.js').ProgressStats}
+ */
+export function emptyStats() {
+  return { runsPlayed: 0, runsWon: 0, asteroids: 0, enemies: 0, miniBosses: 0, bosses: 0, nodesCompleted: 0, bestScore: 0 }
 }
 
 /**
@@ -44,6 +61,9 @@ export function printProgress(data) {
       unlockedUpgrades: data.unlockedUpgrades,
       unlockedModels: data.unlockedModels,
       highScore: data.highScore,
+      stats: data.stats,
+      achievements: data.achievements,
+      shopUnlocked: data.shopUnlocked,
     },
     null,
     2,
@@ -116,6 +136,29 @@ export function parseProgress(text, cfg = GameConfig) {
   const standard = cfg.models[0].id
   if (!raw.unlockedModels.includes(standard)) return fail('unlockedModels', `o modelo ${standard} deve estar liberado`)
 
+  // Campos novos (conquistas): ausentes em saves antigos usam o padrao; presentes e invalidos dao erro.
+  const defaults = initialProgress(cfg)
+  let stats = defaults.stats
+  if ('stats' in raw) {
+    const s = raw.stats
+    if (s === null || typeof s !== 'object' || Array.isArray(s)) return fail('stats', 'stats deve ser um objeto')
+    stats = emptyStats()
+    for (const key of STAT_KEYS) {
+      if (!(key in s)) return fail('stats', `stats.${key}: campo ausente`)
+      if (!Number.isSafeInteger(s[key]) || s[key] < 0) return fail('stats', `stats.${key} deve ser um inteiro >= 0`)
+      stats[key] = s[key]
+    }
+  }
+  const extra = /** @type {Array<[string, string[]]>} */ ([
+    ['achievements', cfg.achievements.map((a) => a.id)],
+    ['shopUnlocked', [...cfg.upgrades.catalog.map((u) => u.id), ...cfg.models.map((m) => m.id)]],
+  ])
+  for (const [field, known] of extra) {
+    if (!(field in raw)) continue
+    const problem = checkIdList(raw[field], field, known)
+    if (problem) return fail(field, problem)
+  }
+
   return {
     ok: true,
     data: {
@@ -124,6 +167,9 @@ export function parseProgress(text, cfg = GameConfig) {
       unlockedUpgrades: [...raw.unlockedUpgrades],
       unlockedModels: [...raw.unlockedModels],
       highScore: raw.highScore,
+      stats,
+      achievements: 'achievements' in raw ? [...raw.achievements] : defaults.achievements,
+      shopUnlocked: 'shopUnlocked' in raw ? [...raw.shopUnlocked] : defaults.shopUnlocked,
     },
   }
 }

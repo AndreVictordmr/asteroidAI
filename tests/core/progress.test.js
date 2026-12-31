@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { printProgress, parseProgress, initialProgress } from '../../src/script/core/progress.js'
 
-const valid = () => ({ version: 2, balance: 120, unlockedUpgrades: ['shotDamage', 'dashDistance'], unlockedModels: ['standard'], highScore: 5400 })
+const valid = () => ({ version: 2, balance: 120, unlockedUpgrades: ['shotDamage', 'dashDistance'], unlockedModels: ['standard'], highScore: 5400, stats: { runsPlayed: 3, runsWon: 1, asteroids: 80, enemies: 22, miniBosses: 1, bosses: 0, nodesCompleted: 12, bestScore: 5400 }, achievements: ['firstFlight'], shopUnlocked: ['multiShot', 'shotRange'] })
 const parseObj = (o) => parseProgress(JSON.stringify(o))
 
 describe('progress', () => {

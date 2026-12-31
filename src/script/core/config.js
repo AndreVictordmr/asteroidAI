@@ -241,10 +241,16 @@ const STANDARD_LIMITS = {
 
 /**
  * Efeito de opcao de evento (20).
- * @typedef {{ kind: 'grant', category: string } | { kind: 'grantId', id: string } | { kind: 'remove' } | { kind: 'swapMod' } | { kind: 'coins', amount: number } | { kind: 'heal', amount: number }} EventEffect
- * @typedef {{ label: string, effect: EventEffect }} EventOption
+ * @typedef {{ kind: 'grant', category: string } | { kind: 'grantId', id: string } | { kind: 'remove' } | { kind: 'swapMod' } | { kind: 'coins', amount: number } | { kind: 'heal', amount: number } | { kind: 'none' } | { kind: 'treasure', count: number }} EventEffect
+ * @typedef {{ label: string, effect: EventEffect, cost?: number }} EventOption
  * @typedef {{ id: string, title: string, description: string, options: EventOption[] }} EventDef
  */
+/**
+ * Estatisticas acumuladas entre partidas (salvas em ProgressData.stats).
+ * @typedef {{ runsPlayed: number, runsWon: number, asteroids: number, enemies: number, miniBosses: number, bosses: number, nodesCompleted: number, bestScore: number }} ProgressStats
+ * @typedef {{ id: string, name: string, description: string, stat: keyof ProgressStats, atLeast: number, unlocks: string[] }} Achievement
+ */
+
 /**
  * @typedef {Object} GameConfig
  * @property {{ fixedStep: number, maxFrameTime: number }} time
@@ -265,6 +271,7 @@ const STANDARD_LIMITS = {
  * @property {{ nodeCoins: Record<string, number>, drops: Record<string, { chance: number, amount: number }> }} currency Moeda por no concluido (10.2), por dificuldade (1 a 3), 'miniBoss' e 'boss'; `drops` e a moeda solta ao destruir (10.1).
  * @property {{ priceByRarity: Record<'common' | 'uncommon' | 'rare' | 'epic' | 'legendary', number> }} permanentShop Preco das melhorias na loja permanente.
  * @property {{ defaultUnlockedUpgrades: string[], defaultUnlockedModels: string[] }} progress Liberado por padrao (11.6, 12.2).
+ * @property {Achievement[]} achievements Conquistas que colocam itens a venda na loja permanente.
  * @property {EventDef[]} events Catalogo de eventos (20.3). Vazio e valido.
  */
 
@@ -343,7 +350,7 @@ export const GameConfig = deepFreeze({
   },
   // Requisitos 5.4, 5.5, 19.1, 19.2: tres dificuldades, de 1 a 5 ondas por no.
   waves: {
-    clearDelay: 1.5,
+    clearDelay: 3,
     minSpawnDistance: 200,
     spawnAttempts: 20,
     asteroidsPerWave: 0.5,
@@ -486,8 +493,51 @@ export const GameConfig = deepFreeze({
     defaultUnlockedUpgrades: ['shotDamage', 'fireRate', 'speed', 'friction', 'dashDistance', 'dashCooldown', 'sustain', 'sustainHp'],
     defaultUnlockedModels: ['standard'],
   },
+  // Conquistas: ao atingir `atLeast` na estatistica `stat`, os itens de `unlocks` (melhorias e modelos)
+  // passam a ser vendidos na loja permanente. Todo item fora do padrao deve aparecer aqui.
+  achievements: [
+    { id: 'firstFlight', name: 'Primeiro voo', description: 'Jogue uma partida.', stat: 'runsPlayed', atLeast: 1, unlocks: ['multiShot', 'shotRange'] },
+    { id: 'rockHunter', name: 'Caçador de rochas', description: 'Destrua 50 asteroides.', stat: 'asteroids', atLeast: 50, unlocks: ['pierce', 'nimble'] },
+    { id: 'skyCleaner', name: 'Limpa-céu', description: 'Destrua 300 asteroides.', stat: 'asteroids', atLeast: 300, unlocks: ['bounce', 'bounceCount'] },
+    { id: 'firstBlood', name: 'Primeiro sangue', description: 'Destrua 20 inimigos.', stat: 'enemies', atLeast: 20, unlocks: ['shield', 'shieldRecharge'] },
+    { id: 'exterminator', name: 'Exterminador', description: 'Destrua 100 inimigos.', stat: 'enemies', atLeast: 100, unlocks: ['machineGun', 'shieldReflect'] },
+    { id: 'guardBreaker', name: 'Quebra-guarda', description: 'Derrote um mini chefe.', stat: 'miniBosses', atLeast: 1, unlocks: ['drones', 'droneCount'] },
+    { id: 'guardian', name: 'Guardião', description: 'Derrote 3 mini chefes.', stat: 'miniBosses', atLeast: 3, unlocks: ['guardDrone', 'guardDroneCount'] },
+    { id: 'bossSlayer', name: 'Derrubador de chefes', description: 'Derrote um chefe.', stat: 'bosses', atLeast: 1, unlocks: ['sphere', 'interceptor'] },
+    { id: 'orbitDefender', name: 'Defensor da órbita', description: 'Vença 3 partidas.', stat: 'runsWon', atLeast: 3, unlocks: ['multiShotEpic', 'shieldBlast', 'shieldBlastPower'] },
+    { id: 'veteran', name: 'Veterano', description: 'Conclua 30 nós no total.', stat: 'nodesCompleted', atLeast: 30, unlocks: ['bulwark'] },
+  ],
   // Requisito 20.3: catalogo de eventos. Vazio ate o autor definir; o no vira passagem (20.4).
-  events: [],
+  events: [
+    {
+      id: 'repair',
+      title: 'Oficina de reparos',
+      description: 'Um mecânico oferece consertar a nave por um preço.',
+      options: [
+        { label: 'Consertar 2 de vida (30 moedas)', cost: 30, effect: { kind: 'heal', amount: 2 } },
+        { label: 'Consertar tudo (60 moedas)', cost: 60, effect: { kind: 'heal', amount: 99 } },
+        { label: 'Seguir viagem', effect: { kind: 'none' } },
+      ],
+    },
+    {
+      id: 'modSwap',
+      title: 'Mecânico de modificações',
+      description: 'Ele troca uma modificação instalada por outra do mesmo tipo, escolhida por ele.',
+      options: [
+        { label: 'Trocar uma modificação (40 moedas)', cost: 40, effect: { kind: 'swapMod' } },
+        { label: 'Seguir viagem', effect: { kind: 'none' } },
+      ],
+    },
+    {
+      id: 'treasure',
+      title: 'Tesouro abandonado',
+      description: 'Você achou um baú com três melhorias. Só dá para levar uma.',
+      options: [
+        { label: 'Abrir o baú', effect: { kind: 'treasure', count: 3 } },
+        { label: 'Deixar para trás', effect: { kind: 'none' } },
+      ],
+    },
+  ],
 })
 
 /**

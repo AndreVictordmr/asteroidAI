@@ -6,7 +6,8 @@ import { GameConfig } from './config.js'
  *
  * @typedef {{ kind: 'upgrade', id: string } | { kind: 'model', id: string }} ShopItemRef
  * @typedef {{ ok: true, progress: import('./progress.js').ProgressData }
- *   | { ok: false, reason: 'insufficientFunds' | 'alreadyUnlocked' | 'unknownItem' }} PurchaseResult
+ *   | { ok: false, reason: 'insufficientFunds' | 'alreadyUnlocked' | 'unknownItem' | 'locked' }} PurchaseResult
+ * @typedef {{ kind: 'upgrade' | 'model', id: string, name: string, price: number }} ListItem
  */
 
 /**
@@ -26,7 +27,8 @@ export function priceOf(item, upgrades, models, priceByRarity = GameConfig.perma
 
 /**
  * Compra um item (11.2, 11.3, 11.4, 11.8). Recusa sem mudar o progresso se o id e
- * desconhecido, se ja esta liberado ou se o Saldo e menor que o preco. A gravacao em disco
+ * desconhecido, se ja esta liberado, se nenhuma conquista o colocou a venda (locked) ou se
+ * o Saldo e menor que o preco. A gravacao em disco
  * e do `SaveSystem` (11.5).
  * @param {import('./progress.js').ProgressData} progress
  * @param {ShopItemRef} item
@@ -40,6 +42,7 @@ export function purchase(progress, item, upgrades, models, priceByRarity = GameC
   if (price === null) return { ok: false, reason: 'unknownItem' }
   const list = item.kind === 'model' ? progress.unlockedModels : progress.unlockedUpgrades
   if (list.includes(item.id)) return { ok: false, reason: 'alreadyUnlocked' }
+  if (!progress.shopUnlocked.includes(item.id)) return { ok: false, reason: 'locked' }
   if (progress.balance < price) return { ok: false, reason: 'insufficientFunds' }
   const balance = progress.balance - price
   return {
@@ -49,4 +52,29 @@ export function purchase(progress, item, upgrades, models, priceByRarity = GameC
         ? { ...progress, balance, unlockedModels: [...progress.unlockedModels, item.id] }
         : { ...progress, balance, unlockedUpgrades: [...progress.unlockedUpgrades, item.id] },
   }
+}
+
+/**
+ * Lista da loja permanente: o que as conquistas puseram a venda e o que ja foi comprado.
+ * Itens liberados por padrao nunca aparecem (nao estao em `shopUnlocked`).
+ * @param {import('./progress.js').ProgressData} progress
+ * @param {import('./config.js').GameConfig} [cfg]
+ * @returns {{ forSale: ListItem[], bought: ListItem[] }}
+ */
+export function shopListing(progress, cfg = GameConfig) {
+  /** @type {ListItem[]} */ const forSale = []
+  /** @type {ListItem[]} */ const bought = []
+  const upgrades = cfg.upgrades.catalog
+  for (const id of progress.shopUnlocked) {
+    const isModel = cfg.models.some((m) => m.id === id)
+    const kind = isModel ? 'model' : 'upgrade'
+    const price = priceOf({ kind, id }, upgrades, cfg.models, cfg.permanentShop.priceByRarity)
+    const def = isModel ? cfg.models.find((m) => m.id === id) : upgrades.find((x) => x.id === id)
+    if (price === null || !def) continue
+    const owned = (isModel ? progress.unlockedModels : progress.unlockedUpgrades).includes(id)
+    const defaults = isModel ? cfg.progress.defaultUnlockedModels : cfg.progress.defaultUnlockedUpgrades
+    if (defaults.includes(id)) continue
+    ;(owned ? bought : forSale).push({ kind, id, name: def.name, price })
+  }
+  return { forSale, bought }
 }

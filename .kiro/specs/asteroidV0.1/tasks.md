@@ -101,7 +101,7 @@ Fazer nesta ordem e só passar à próxima quando a anterior estiver fechada. De
   - [x] 11.2 Testes de propriedade: Properties 28, 29 e 30
     - _Requisitos: 12.3, 12.4 a 12.8_
 
-- [ ] 12. Simulação e laço de jogo
+- [x] 12. Simulação e laço de jogo
   - [x] 12.1 Implementar `Simulation.step` na ordem definida no design, com impulso, drones e fim de nó, e emitir `GameEvent`
     - Feito: step em core/simulation.js (combate, fim de onda com waves.clearDelay, fim de nó, eventos shot e dash). Drop de moeda (maybeCoinDrop) feito na 10.1.
     - _Requisitos: 2.1 a 4.4, 5.2, 5.3, 8.4, 17.1_
@@ -110,7 +110,7 @@ Fazer nesta ordem e só passar à próxima quando a anterior estiver fechada. De
   - [x] 12.3 Testes de propriedade: Properties 31 e 32. Testes unitários das transições de tela e do chefe (8.4)
     - _Requisitos: 14.3, 16.3_
 
-- [ ] 13. Checkpoint: rodar `npm test` e confirmar que tudo passa.
+- [x] 13. Checkpoint: rodar `npm test` e confirmar que tudo passa.
 
 - [ ] 14. Adaptadores e interface
   - [ ] 14.1 Entrada de teclado (inclui tecla de impulso), `Renderer` Canvas 2D, efeitos de partículas e piscar na invulnerabilidade
@@ -163,4 +163,7 @@ Fazer nesta ordem e só passar à próxima quando a anterior estiver fechada. De
     - Chefe 2: a ordem das etapas troca a 1 com a 3: primeiro atira parado pelas quinas; depois solta bombas que explodem em destroços; por último atira girando e quicando pela tela.
     - Chefe 3 (ocupa um lado da tela): solta leques; continua os leques e chama batedores; some e aparece nos lados.
 - Novos arquivos do núcleo: `core/models.js`, `core/build.js`, `core/map.js`, `core/run.js`, `core/events.js`. `core/upgrades.js` e `core/shop.js` do `structure.md` passam a ser `core/build.js` e `core/shop.js` (loja permanente).
-
+- Dois tipos de arena (decisão do autor, para depois de acertar a progressão atual): onda (como hoje, com aviso entre ondas) e sobrevivência (inimigos e asteroides nascem em fluxo contínuo e a fase conta por tempo).
+- Eventos (decisão do autor): nunca "nada acontece" e nunca ligam a outro evento. Catálogo atual: conserto (cura por preço), troca de modificação (por preço) e tesouro (3 melhorias, leva 1). A recompensa vem depois de vencer o nó (última onda ou sobrevivência), em tela com as moedas ganhas e a melhoria; a recompensa pode ser só moedas, que somam ao total do nó.
+- Calor (decisão do autor): acumulativo. Só esfria com o gatilho solto; segurar o tiro acumula até superaquecer.
+- Loja permanente: lista com rolagem; liberar itens por conquistas, como em Vampire Survivors. Feito: 10 conquistas iniciais, itens à venda e comprados em listas separadas e tela de Conquistas (a lista pode crescer em GameConfig.achievements).

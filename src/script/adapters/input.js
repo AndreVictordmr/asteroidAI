@@ -6,7 +6,7 @@
  * Impulso Shift. Esquerda e direita juntas se anulam.
  */
 
-const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyW', 'Space', 'ShiftLeft', 'ShiftRight']
+const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'KeyA', 'KeyD', 'KeyW', 'Space', 'ShiftLeft', 'ShiftRight']
 
 /**
  * @param {Window} target Onde escutar os eventos de teclado.

@@ -7,10 +7,10 @@
  * Do mapa: info da nave, configuração, loja, evento ou nova arena (combate, mini chefe, chefe).
  * Game over e fim da corrida vão ao resumo e, dele, ao menu. O Boss é uma arena de combate.
  *
- * @typedef {'menu' | 'modelSelect' | 'permanentShop' | 'cutscene' | 'combat' | 'pause' | 'reward'
+ * @typedef {'menu' | 'modelSelect' | 'permanentShop' | 'achievements' | 'cutscene' | 'combat' | 'pause' | 'reward'
  *   | 'map' | 'info' | 'config' | 'shop' | 'event' | 'summary'} Screen
  *
- * @typedef {'play' | 'openShop' | 'openConfig' | 'back' | 'choose' | 'done' | 'pause' | 'resume'
+ * @typedef {'play' | 'openShop' | 'openAchievements' | 'openConfig' | 'back' | 'choose' | 'done' | 'pause' | 'resume'
  *   | 'nodeCleared' | 'runEnded' | 'enterCombat' | 'enterShop' | 'enterEvent' | 'openInfo' | 'leave'} Action
  */
 
@@ -20,9 +20,10 @@
  * @type {Record<Screen, Partial<Record<Action, Screen | '$return'>>>}
  */
 export const TRANSITIONS = {
-  menu: { play: 'modelSelect', openShop: 'permanentShop', openConfig: 'config' },
+  menu: { play: 'modelSelect', openShop: 'permanentShop', openAchievements: 'achievements', openConfig: 'config' },
   modelSelect: { choose: 'cutscene', back: 'menu' },
   permanentShop: { back: 'menu' },
+  achievements: { back: 'menu' },
   cutscene: { done: 'combat' },
   combat: { pause: 'pause', nodeCleared: 'reward', runEnded: 'summary' },
   pause: { resume: '$return', openConfig: 'config', runEnded: 'summary' },

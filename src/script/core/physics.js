@@ -156,7 +156,8 @@ export function fireShip(ship, input, cfg, dt) {
       // Travada: o bloqueio diminui; ao fim o calor volta a zero.
       overheat = Math.max(0, overheat - dt)
       if (overheat <= 0) heat = 0
-    } else {
+    } else if (!input.fire) {
+      // O calor se acumula enquanto o gatilho está apertado: só esfria ao soltar (acumulativo).
       heat = Math.max(0, heat - (stats.heatDecay ?? 0) * dt)
     }
     return { ship: { ...next, heat, overheatTimer: overheat }, projectiles: [] }
