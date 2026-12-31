@@ -34,10 +34,11 @@ export function makeAsteroid(id, size, pos, vel, cfg = GameConfig) {
 }
 
 /**
- * Divide um asteroide destruido (3.2, 3.3): grande gera dois medios, medio gera
- * dois pequenos, pequeno gera nada. Os fragmentos nascem na posicao do pai, com
- * o rumo do pai girado +delta e -delta (delta > 0 vem de `cfg.asteroids.splitAngle`),
- * entao as direcoes sao sempre distintas. Velocidade e delta saem do `rng`.
+ * Divide um asteroide destruido (3.2, 3.3, 3.6): grande gera dois medios, medio
+ * gera tres pequenos (`splitCount` do tamanho), pequeno gera nada. Os fragmentos
+ * nascem na posicao do pai e saem em leque em torno do rumo dele (passo delta > 0,
+ * de `cfg.asteroids.splitAngle`), entao as direcoes sao sempre distintas. A
+ * velocidade e a do tamanho mais `splitImpulse`. Velocidade e delta saem do `rng`.
  * Os fragmentos ainda nao tem `id`: quem os insere no estado atribui.
  * @param {Asteroid} a
  * @param {import('./rng.js').Rng} rng
@@ -48,13 +49,20 @@ export function splitAsteroid(a, rng, cfg = GameConfig) {
   const next = NEXT_SIZE[a.size]
   if (next === null) return []
 
+  const count = cfg.asteroids[a.size].splitCount
+  if (count <= 0) return []
+
   const c = cfg.asteroids[next]
   const { min, max } = cfg.asteroids.splitAngle
   const delta = min + rng.next() * (max - min)
   const heading = Math.atan2(a.vel.y, a.vel.x)
+  // Leque centrado no rumo do pai: 2 fragmentos em -delta e +delta; 3 em -delta, 0 e +delta.
+  const offsets =
+    count === 1 ? [0] : Array.from({ length: count }, (_, i) => delta * (2 * i / (count - 1) - 1))
 
-  return [delta, -delta].map((d) => {
-    const speed = c.speedMin + rng.next() * (c.speedMax - c.speedMin)
+  return offsets.map((d) => {
+    // 3.6: a quebra impulsiona os fragmentos para longe do ponto da quebra.
+    const speed = c.speedMin + rng.next() * (c.speedMax - c.speedMin) + cfg.asteroids.splitImpulse
     const angle = heading + d
     return {
       pos: { x: a.pos.x, y: a.pos.y },

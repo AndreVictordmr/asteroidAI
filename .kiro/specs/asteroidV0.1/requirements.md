@@ -96,10 +96,11 @@ A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite
 #### Acceptance Criteria
 
 1. THE Jogo SHALL oferecer Asteroides em três tamanhos: grande, médio e pequeno.
-2. WHEN um Asteroide grande ou médio é destruído, THE Jogo SHALL gerar dois Fragmentos do tamanho imediatamente menor, com direções distintas.
+2. WHEN um Asteroide grande é destruído, THE Jogo SHALL gerar dois Fragmentos médios. WHEN um Asteroide médio é destruído, THE Jogo SHALL gerar três Fragmentos pequenos. Os Fragmentos têm direções distintas.
 3. WHEN um Asteroide pequeno é destruído, THE Jogo SHALL removê-lo sem gerar Fragmentos.
 4. WHEN um Asteroide é destruído, THE Jogo SHALL somar à Pontuação o valor correspondente ao tamanho do Asteroide.
-5. WHEN um Asteroide cruza uma borda da Arena, THE Jogo SHALL reposicioná-lo na borda oposta.
+5. WHEN um Asteroide cruza uma borda da Arena, THE Jogo SHALL reposicioná-lo na borda oposta.
+6. WHEN um Asteroide se divide, THE Jogo SHALL impulsionar os Fragmentos para longe do ponto da quebra com uma velocidade adicional definida por configuração.
 
 ### Requirement 4: Pontos de vida e dano
 

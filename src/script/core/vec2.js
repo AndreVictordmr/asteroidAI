@@ -75,3 +75,26 @@ function wrapAxis(v, size) {
   if (r < 0) r += size
   return r >= size ? 0 : r
 }
+
+/**
+ * Diferenca a - b pelo caminho mais curto, considerando o wrap da arena.
+ * Cada componente fica em [-size/2, size/2].
+ * @param {Vec2} a
+ * @param {Vec2} b
+ * @param {{ width: number, height: number }} arena
+ * @returns {Vec2}
+ */
+export function wrapDelta(a, b, arena) {
+  return { x: deltaAxis(a.x - b.x, arena.width), y: deltaAxis(a.y - b.y, arena.height) }
+}
+
+/**
+ * @param {number} d
+ * @param {number} size
+ * @returns {number}
+ */
+function deltaAxis(d, size) {
+  if (d > size / 2) return d - size
+  if (d < -size / 2) return d + size
+  return d
+}

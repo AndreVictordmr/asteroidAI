@@ -166,6 +166,7 @@ type GameEvent =
   | { type: 'shot' }
   | { type: 'explosion'; at: Vec2; source: 'asteroid' | 'enemy' | 'boss' }
   | { type: 'shipDamaged' }
+  | { type: 'shieldAbsorbed' }
   | { type: 'waveCleared'; wave: number }
   | { type: 'bossDefeated'; profile: 'miniBoss' | 'boss' }
   | { type: 'dash' }
@@ -189,37 +190,41 @@ Resoluções:
 Contrato implementado na tarefa 4.2 (`core/collision.js`):
 - `detectCollisions(state, cfg = GameConfig)` devolve `Collision[]` com indices: `projectileAsteroid`, `shipAsteroid` e `shipProjectile` (projetil inimigo). Distancia pelo caminho mais curto com wrap. Projetil com `owner` diferente de `enemy` (nave ou drone) acerta asteroides. Inimigos e power-ups entram nas tarefas 6 e 8.
 - `resolveCollisions(state, hits, rng, cfg = GameConfig)` devolve `{ state, events }` com `explosion`, `shipDamaged` e `runEnded`. Com `phase === 'ended'` nada muda.
-- `GameState` minimo: `{ ship, asteroids, enemies, projectiles, score, phase, nextId }`. `nextId` fornece ids aos fragmentos (`splitAsteroid` devolve fragmentos sem `id`).
+- `GameState` minimo: `{ ship, asteroids, enemies, boss, drones, projectiles, score, phase, nextId }` (`boss` e `Boss | null`; ausente vale null).
+- Inimigos e chefe (tarefa 6): `detectCollisions` tambem devolve `projectileEnemy`, `projectileBoss`, `shipEnemy` e `shipBoss`. Projetil da nave contra inimigo ou chefe segue a mesma regra dos asteroides (dano, atravessar, rebater). Ao zerar o hp: soma `pointsFor(kind ou profile)` e emite `explosion` com `source` `enemy` ou `boss`; o chefe emite tambem `bossDefeated`. Contato da nave: `collision.enemyContactDamage` (inimigo) ou `contactDamage` do perfil (chefe), sem destruir o alvo. O dano do projetil inimigo e o `damage` do proprio projetil (inimigo: `enemyProjectileDamage`; chefe: `projectileDamage` do perfil). `nextId` fornece ids aos fragmentos (`splitAsteroid` devolve fragmentos sem `id`).
 - Projetil que acerta um asteroide: o alvo perde `damage`. Se `piercingLeft > 0`, atravessa (`piercingLeft - 1`, id do alvo em `hitIds`, para nao acertar o mesmo alvo a cada passo). Senao, se `bouncesLeft > 0`, rebate: a velocidade e espelhada pela normal (centro do alvo para o projetil) so se ele estava entrando, o projetil e posto logo fora do alvo e `bouncesLeft - 1`. Senao, e removido. `traveled` nao e zerado ao rebater.
 - O asteroide nao e destruido pelo contato com a nave. Projetil inimigo que atinge a nave e sempre removido. Invulneravel: sem dano.
-- Escudo de impacto (7.4): entra em `applyShipImpact`, antes de subtrair o dano. A reducao de `invulnerableFor` com o tempo fica no `step` da simulacao (12.1).
+- Escudo de impacto (7.4), implementado em `resolveCollisions` (função interna `impact`; `applyShipImpact` só aplica o dano sem escudo): nave invulnerável não gasta o escudo. Com `shieldRechargeTime > 0` e `shieldCooldown` ausente ou 0, o impacto não tira vida, `shieldCooldown = shieldRechargeTime`, `invulnerableFor = invulnerableDuration` (senão o mesmo contato daria dano à Nave no passo seguinte) e emite `shieldAbsorbed`. `shieldReflect > 0`: o projétil inimigo atingido vira projétil `owner: 'ship'` com velocidade invertida e `traveled = 0`. `shieldBlastDamage > 0`: asteroides, inimigos e chefe que tocam o círculo de raio `shieldBlastRadius` ao redor da Nave perdem esse dano (com pontos, explosão e fragmentos como em um tiro). Em recarga, o dano é normal. `stepCombat` reduz `shieldCooldown` com o tempo. `GameState.drones` entra no estado mínimo (ausente vale `[]`).
 
 ### AsteroidSystem
 
 ```ts
 function splitAsteroid(a: Asteroid, rng: Rng): Asteroid[]
-// large -> 2 medium; medium -> 2 small; small -> []. Direções distintas.
+// large -> 2 medium; medium -> 3 small; small -> []. Direções distintas (3.2).
+// Quantidade por tamanho em cfg.asteroids.<tamanho>.splitCount. Os fragmentos saem em leque em torno do
+// rumo do pai, com velocidade do tamanho mais cfg.asteroids.splitImpulse, para longe do ponto da quebra (3.6).
 ```
 
 ### WaveGenerator
 
 ```ts
-interface WaveGenerator {
-  generate(node: MapNode, waveIndex: number, shipPos: Vec2, cfg: WaveConfig, rng: Rng): WaveSpec
-  difficultySpec(level: 1 | 2 | 3, cfg: WaveConfig): DifficultySpec   // monotônico em level
-}
+// Implementado como funcoes de `core/waves.js`. waveIndex comeca em 0; firstId (padrao 0) e o primeiro id livre.
+function generate(node: MapNode, waveIndex: number, shipPos: Vec2, cfg: GameConfig, rng: Rng, firstId?: number): WaveSpec
+function difficultySpec(level: 1 | 2 | 3, cfg: GameConfig): DifficultySpec   // monotônico em level
+interface WaveSpec { asteroids: Asteroid[]; enemies: Enemy[]; boss: Boss | null; nextId: number }
 interface DifficultySpec { enemyKinds: EnemyKind[]; asteroidCount: number; enemyCount: number; speedFactor: number; minWaves: number; maxWaves: number }
 ```
 
 - A `DifficultySpec` de cada nível vem de `GameConfig` e cresce com o nível (19.1, 19.2). `maxWaves <= 5` (5.4).
 - `generate` usa a `DifficultySpec` do nó. Só gera tipos de Inimigo permitidos pelo nível (19.2).
 - Nó de mini chefe e nó de chefe geram o Chefe correspondente, com `hp` de `GameConfig` (8.1).
+- Cada onda de combate soma `asteroidsPerWave` e `enemiesPerWave` por onda à quantidade base. Um tipo de Inimigo só entra a partir de `enemies.<tipo>.minWave` (7.4). Nó de chefe gera só o Chefe.
 - Toda entidade é gerada a distância mínima `minSpawnDistance` da nave, medida considerando o wrap (5.5).
 ### Inimigos e Chefe
 
 ```ts
-function stepEnemy(e: Enemy, ship: Ship, cfg: EnemyConfig, dt: number): { enemy: Enemy; shots: Projectile[] }
-function stepBoss(b: Boss, ship: Ship, cfg: BossConfig, dt: number): { boss: Boss; shots: Projectile[] }
+function stepEnemy(e: Enemy, ship: { pos: Vec2 }, cfg: GameConfig, dt: number): { enemy: Enemy; shots: Projectile[] }
+function stepBoss(b: Boss, ship: { pos: Vec2 }, cfg: GameConfig, dt: number): { boss: Boss; shots: Projectile[] }
 ```
 
 Tipos iniciais de Inimigo:
@@ -253,7 +258,7 @@ function activeCategories(build: BuildEntry[], catalog: BuildUpgrade[]): (BuildC
 
 function computeStats(model: ShipModel, build: BuildEntry[], catalog: BuildUpgrade[]): ShipStats
 function isComplete(model: ShipModel, build: BuildEntry[], u: BuildUpgrade, catalog: BuildUpgrade[]): boolean
-function addOrEvolve(build: BuildEntry[], id: string, catalog: BuildUpgrade[]): BuildEntry[]
+function addOrEvolve(build: BuildEntry[], id: string, catalog: BuildUpgrade[], model?: ShipModel): BuildEntry[]   // model (opcional) ativa a recusa por Teto_de_Atributo
 function removeUpgrade(build: BuildEntry[], id: string): BuildEntry[]
 ```
 
@@ -263,8 +268,9 @@ function removeUpgrade(build: BuildEntry[], id: string): BuildEntry[]
 - `addOrEvolve` soma um nível a uma Melhoria_de_Atributo existente ou insere o item no nível 1. Para uma Modificação já instalada, devolve a build sem mudança. Só `applyEventOption` remove ou troca Modificações (6.5, 6.17).
 - `removeUpgrade` só é chamado por evento de remoção (20.5).
 - Catálogo inicial: pelo menos oito itens, com ao menos um em cada categoria (6.3), pelo menos um adjetivo de comportamento (6.8) e as subcategorias de Ajuda `drones`, `sustain` e `shield` (22.2, 22.6).
+- O catálogo fica em `GameConfig.upgrades.catalog` (20 itens). Uma Modificação soma `step` à estatística `trait` (o valor inicial do comportamento) com `maxLevel` 1; um atributo soma `level * step` à `stat`. `computeStats` ignora melhorias cuja `requires` não está instalada e só aplica piso e teto a estatísticas que existem em `model.limits` (atributos de modificação, como `droneCount` e `shieldRechargeTime`, não têm piso, para o 0 de "sem a modificação" valer). `removeUpgrade(build, id, catalog)` remove também as melhorias que exigiam a removida. O catálogo ainda não tem adjetivo de Impulso (`dashEndDamage`/`dashEndRadius` existem em `ShipStats`, mas nada os usa) e o adjetivo de Aceleração (`nimble`) só aumenta `angularSpeed`.
 - Escudo (subcategoria `shield` de Ajuda): ativado pelo impacto. Se `shieldRechargeTime > 0` e `shieldCooldown == 0`, o dano que atingiria a Nave é absorvido, `shieldCooldown = shieldRechargeTime` e os adjetivos agem: `shieldReflect` devolve o Projétil inimigo com a direção invertida, e `shieldBlastDamage` causa dano aos inimigos e asteroides dentro de `shieldBlastRadius`. Durante a recarga o dano é aplicado normalmente (22.6 a 22.10). Não confundir com o power-up temporário `shield`.
-- Drones: entidade `Drone` que segue a Nave e atira em alvos no alcance, com recarga própria (22.5). O número de drones é o nível da melhoria.
+- Drones (`core/drones.js`): entidade `Drone` com `syncDrones(drones, count, ship)` (mantém exatamente `droneCount`) e `stepDrones(drones, ship, targets, cfg, dt)`. Cada drone orbita a Nave (ponto de órbita distribuído em círculo, que gira com a Nave) e, com a recarga pronta, atira no alvo mais próximo dentro de `drones.range`, com projétil `owner: 'drone'`. Valores em `GameConfig.drones`. `stepCombat` chama os dois e guarda a lista em `GameState.drones` (ausente vale `[]`). O número de drones vem de `stats.droneCount`.
 
 ### Recompensa de combate
 
@@ -337,6 +343,7 @@ interface ShipModel {
 
 - Três modelos em `GameConfig` (24.1). O `standard` usa os valores neutros do jogo e é liberado por padrão. Os outros dois têm pelo menos um valor melhor e um pior que o `standard` (24.3).
 - `computeStats` e a criação da Nave usam sempre o modelo escolhido (24.2, 24.5).
+- `createShip(model, cfg = GameConfig, build = [])` (`core/models.js`) devolve a Nave completa: `stats = computeStats(...)`, `hp = maxHp = baseHp + stats.bonusHp`, recargas zeradas (`fireCooldown`, `dashTimer`, `dashCooldown`, `shieldCooldown`), `effects: []`, parada no centro da arena e apontando para cima. `getModel(id, cfg)` procura o modelo. Os modelos ficam em `GameConfig.models` (o primeiro é o `standard`): `standard` (grátis), `interceptor` (150: mais veloz e ágil; 2 de vida, dano máximo 4) e `bulwark` (250: 5 de vida e mais vida extra; mais lenta e de tiro mais vagaroso).
 
 ### RunFlow (corrida)
 
@@ -461,6 +468,7 @@ interface ShipStats {
   dashDistance: number; dashDuration: number; dashCooldownTime: number
   dashEndDamage: number; dashEndRadius: number   // 0 sem a modificação de dano no fim do impulso
   droneCount: number
+  bonusHp: number                            // pontos de vida somados a baseHp (modificação de sustentação)
   shieldRechargeTime: number                 // 0 sem escudo; tempo de recarga após absorver um impacto
   shieldReflect: number                      // 0 ou 1: adjetivo refletor
   shieldBlastDamage: number                  // 0 sem o adjetivo de dano; dano em área no impacto
@@ -472,8 +480,8 @@ interface Projectile { pos: Vec2; vel: Vec2; damage: number; traveled: number; r
 type AsteroidSize = 'large' | 'medium' | 'small'
 interface Asteroid { id: number; pos: Vec2; vel: Vec2; size: AsteroidSize; hp: number; radius: number }
 
-interface Enemy { id: number; kind: 'hunter' | 'shooter'; pos: Vec2; vel: Vec2; hp: number; fireCooldown: number }
-interface Boss { profile: 'miniBoss' | 'boss'; pos: Vec2; vel: Vec2; hp: number; maxHp: number; pattern: 0 | 1; patternTimer: number }
+interface Enemy { id: number; kind: 'hunter' | 'shooter'; pos: Vec2; vel: Vec2; hp: number; fireCooldown: number; speedFactor?: number }   // speedFactor vem da dificuldade (padrao 1)
+interface Boss { id: number; fireCooldown: number; profile: 'miniBoss' | 'boss'; pos: Vec2; vel: Vec2; hp: number; maxHp: number; pattern: 0 | 1; patternTimer: number }
 interface Drone { pos: Vec2; fireCooldown: number }
 
 interface PowerUp { kind: PowerUpKind; pos: Vec2; age: number }       // some em 10 s
@@ -580,9 +588,9 @@ Os critérios de wrap (1.5, 2.5, 3.5) usam a mesma função e viram uma propried
 
 ### Property 8: Divisão de asteroides
 
-*For any* asteroide destruído, se o tamanho for grande ou médio, o resultado deve ser exatamente dois fragmentos do tamanho imediatamente menor com direções distintas. Se for pequeno, o resultado deve ser vazio.
+*For any* asteroide destruído, se o tamanho for grande, o resultado deve ser exatamente dois fragmentos médios. Se for médio, exatamente três fragmentos pequenos. Se for pequeno, o resultado deve ser vazio. As direções dos fragmentos são distintas entre si, e a velocidade de cada fragmento é pelo menos `speedMin` do tamanho mais `splitImpulse`.
 
-**Validates: Requirements 3.2, 3.3**
+**Validates: Requirements 3.2, 3.3, 3.6**
 
 ### Property 9: Pontuação por destruição
 

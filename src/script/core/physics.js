@@ -156,7 +156,7 @@ export function fireShip(ship, input, cfg, dt) {
       traveled: 0,
       range: stats.projectileRange,
       piercingLeft: stats.piercing,
-      bouncesLeft: 0,
+      bouncesLeft: stats.projectileBounces ?? 0,
       owner: /** @type {const} */ ('ship'),
     })
   }

@@ -14,19 +14,195 @@
  * @property {number} dashDistance Distância total do surto do Impulso (px).
  * @property {number} dashDuration Duração do surto (s).
  * @property {number} dashCooldownTime Recarga do Impulso (s).
+ * @property {number} [dashEndDamage] Dano ao fim do Impulso (0 sem a modificação). Ausente vale 0.
+ * @property {number} [dashEndRadius] Raio do dano ao fim do Impulso. Ausente vale 0.
+ * @property {number} [projectileBounces] Rebatidas de cada projétil (0 sem o adjetivo). Ausente vale 0.
+ * @property {number} [droneCount] Quantidade de drones (0 sem a modificação). Ausente vale 0.
+ * @property {number} [bonusHp] Pontos de vida somados a `baseHp` do modelo (modificação de sustentação). Ausente vale 0.
+ * @property {number} [shieldRechargeTime] Recarga do escudo de impacto (s); 0 = sem escudo. Ausente vale 0.
+ * @property {number} [shieldReflect] 0 ou 1: adjetivo refletor do escudo. Ausente vale 0.
+ * @property {number} [shieldBlastDamage] Dano em área no impacto do escudo (0 sem o adjetivo). Ausente vale 0.
+ * @property {number} [shieldBlastRadius] Raio do dano em área do escudo (px). Ausente vale 0.
  */
+
+/**
+ * Melhoria de partida (design: Build). Uma Modificação (`group: 'modification'`) tem
+ * `maxLevel` 1 e, ao ser instalada, soma `step` à estatística `trait` (valor inicial do
+ * comportamento). Uma Melhoria_de_Atributo soma `step` por nível à estatística `stat`.
+ * @typedef {Object} BuildUpgrade
+ * @property {string} id
+ * @property {string} name
+ * @property {string} description
+ * @property {'shot' | 'acceleration' | 'dash' | 'help'} category
+ * @property {'drones' | 'sustain' | 'shield'} [sub] Subcategoria de Ajuda (toda Ajuda tem uma).
+ * @property {'attribute' | 'adjective' | 'cooldown'} type
+ * @property {'common' | 'rare' | 'epic'} rarity
+ * @property {'attribute' | 'modification'} group
+ * @property {number} maxLevel
+ * @property {keyof ShipStats} [stat] Atributo ou recarga afetado (Melhorias_de_Atributo).
+ * @property {number} [step] Variação por nível (negativa para tempos).
+ * @property {keyof ShipStats} [trait] Modificação: estatística de comportamento que sobe de 0 para `step`.
+ * @property {string} [requires] Id da Modificação exigida.
+ */
+
+/**
+ * Modelo de nave (design: ShipModels). `limits` são os Tetos_de_Atributo (e pisos).
+ * @typedef {Object} ShipModel
+ * @property {string} id
+ * @property {string} name
+ * @property {string} description
+ * @property {ShipStats} baseStats
+ * @property {number} baseHp
+ * @property {Partial<Record<keyof ShipStats, { min?: number, max?: number }>>} limits
+ * @property {number} price 0 para o modelo padrão.
+ */
+
+/**
+ * Drones (22.5): seguem a nave em órbita e atiram no alvo mais próximo dentro do alcance.
+ * @typedef {Object} DronesConfig
+ * @property {number} orbitRadius Distância do drone à nave (px).
+ * @property {number} followRate Quanto o drone se aproxima do ponto de órbita por segundo (fração, 1/s).
+ * @property {number} range Alcance para escolher o alvo (px).
+ * @property {number} fireInterval Recarga de cada drone (s).
+ * @property {number} damage Dano do projétil do drone.
+ * @property {number} projectileSpeed
+ * @property {number} projectileRange
+ */
+
+/**
+ * Cacador: persegue a nave e nao atira (7.1). `minWave` e a onda minima (1 = primeira) em que o tipo aparece (7.4).
+ * @typedef {Object} HunterConfig
+ * @property {number} radius
+ * @property {number} hp
+ * @property {number} speed Velocidade maxima de perseguicao (px/s).
+ * @property {number} accel Quanto a velocidade pode mudar por segundo (px/s^2).
+ * @property {number} minWave
+ */
+
+/**
+ * Atirador: mantem distancia e atira na nave dentro do alcance (7.2).
+ * @typedef {HunterConfig & { preferredDistance: number, distanceTolerance: number, range: number, fireInterval: number, projectileSpeed: number, projectileRange: number }} ShooterConfig
+ */
+
+/**
+ * Perfil de chefe (8.1). `fanCount` e `ringCount` sao os projeteis de cada padrao.
+ * @typedef {Object} BossProfileConfig
+ * @property {number} radius
+ * @property {number} hp
+ * @property {number} speed
+ * @property {number} accel
+ * @property {number} contactDamage
+ * @property {number} projectileDamage
+ * @property {number} fanCount
+ * @property {number} ringCount
+ */
+
+/**
+ * Chefes: dois perfis e dois padroes de ataque alternados (8.2).
+ * @typedef {Object} BossesConfig
+ * @property {BossProfileConfig} miniBoss
+ * @property {BossProfileConfig} boss
+ * @property {number} patternDuration Segundos de cada padrao antes de trocar.
+ * @property {number} projectileSpeed
+ * @property {number} projectileRange
+ * @property {{ spread: number, fireInterval: number }} fan Leque: abertura total (rad) e recarga (s).
+ * @property {{ fireInterval: number }} ring Anel: recarga (s).
+ */
+
+/**
+ * @typedef {Object} DifficultySpec
+ * @property {Array<'hunter' | 'shooter'>} enemyKinds
+ * @property {number} asteroidCount Asteroides grandes na primeira onda.
+ * @property {number} enemyCount Inimigos na primeira onda.
+ * @property {number} speedFactor Multiplica a velocidade de asteroides e inimigos.
+ * @property {number} minWaves
+ * @property {number} maxWaves No maximo 5 (5.4).
+ */
+
+/**
+ * @typedef {Object} WavesConfig
+ * @property {number} minSpawnDistance Distancia minima entre a nave e qualquer entidade gerada (5.5).
+ * @property {number} spawnAttempts Tentativas de sorteio da posicao antes do ponto de reserva.
+ * @property {number} asteroidsPerWave Asteroides a mais por onda seguinte (fracao acumula).
+ * @property {number} enemiesPerWave Inimigos a mais por onda seguinte (fracao acumula).
+ * @property {DifficultySpec[]} difficulties Indice 0 = nivel 1.
+ */
+
+/**
+ * Estatísticas iniciais do modelo padrão (neutro). Os campos de modificações
+ * (rebatida, drones, escudo, vida extra, fim do Impulso) começam em 0.
+ * @type {ShipStats}
+ */
+const STANDARD_STATS = {
+  maxSpeed: 320,
+  accel: 280,
+  angularSpeed: 4.2,
+  friction: 0.8,
+  projectileDamage: 1,
+  fireInterval: 0.25,
+  projectileCount: 1,
+  piercing: 0,
+  projectileSpeed: 520,
+  projectileRange: 480,
+  // Requisito 17: surto de 160 px em 0,15 s (~1067 px/s), recarga de 2 s.
+  dashDistance: 160,
+  dashDuration: 0.15,
+  dashCooldownTime: 2,
+  dashEndDamage: 0,
+  dashEndRadius: 0,
+  projectileBounces: 0,
+  droneCount: 0,
+  bonusHp: 0,
+  shieldRechargeTime: 0,
+  shieldReflect: 0,
+  shieldBlastDamage: 0,
+  // Raio usado só quando `shieldBlastDamage` > 0.
+  shieldBlastRadius: 120,
+}
+
+/** Pontos de vida iniciais do modelo padrão (4.1). */
+const STANDARD_HP = 3
+
+/**
+ * Tetos (max) e pisos (min) do modelo padrão (6.11, 24.2). Atributos que só existem
+ * com uma modificação (drones, escudo) não têm piso, para o 0 de "sem modificação" valer.
+ * @type {Partial<Record<keyof ShipStats, { min?: number, max?: number }>>}
+ */
+const STANDARD_LIMITS = {
+  maxSpeed: { max: 480 },
+  accel: { max: 420 },
+  angularSpeed: { max: 6 },
+  friction: { min: 0.2 },
+  projectileDamage: { max: 6 },
+  fireInterval: { min: 0.1 },
+  projectileCount: { max: 3 },
+  piercing: { max: 3 },
+  projectileSpeed: { max: 800 },
+  projectileRange: { max: 700 },
+  dashDistance: { max: 280 },
+  dashCooldownTime: { min: 0.8 },
+  projectileBounces: { max: 4 },
+  droneCount: { max: 3 },
+  bonusHp: { max: 4 },
+  shieldReflect: { max: 1 },
+  shieldBlastDamage: { max: 4 },
+}
 
 /**
  * @typedef {Object} GameConfig
  * @property {{ fixedStep: number, maxFrameTime: number }} time
  * @property {{ width: number, height: number }} arena
  * @property {{ startHp: number, radius: number, multiShotSpread: number, invulnerableDuration: number, stats: ShipStats }} ship
- * @property {Record<'large' | 'medium' | 'small', { radius: number, hp: number, speedMin: number, speedMax: number }> & { splitAngle: { min: number, max: number } }} asteroids
+ * @property {Record<'large' | 'medium' | 'small', { radius: number, hp: number, speedMin: number, speedMax: number, splitCount: number }> & { splitAngle: { min: number, max: number }, splitImpulse: number }} asteroids
  * @property {Record<string, number>} score Pontos por tamanho de asteroide ou tipo de inimigo.
- * @property {{ projectileRadius: number, asteroidDamage: number, enemyProjectileDamage: number }} collision
+ * @property {{ projectileRadius: number, asteroidDamage: number, enemyProjectileDamage: number, enemyContactDamage: number }} collision
  * @property {{ lifetime: number }} powerUp
- * @property {{ everyNWaves: number }} boss
- * @property {{ optionCount: number }} upgrades
+ * @property {{ hunter: HunterConfig, shooter: ShooterConfig }} enemies
+ * @property {BossesConfig} bosses
+ * @property {WavesConfig} waves
+ * @property {{ optionCount: number, catalog: BuildUpgrade[] }} upgrades
+ * @property {ShipModel[]} models O primeiro (`standard`) é o padrão.
+ * @property {DronesConfig} drones
  */
 
 /**
@@ -43,52 +219,152 @@ export const GameConfig = deepFreeze({
   },
   arena: { width: 960, height: 720 },
   ship: {
-    startHp: 3,
+    startHp: STANDARD_HP,
     radius: 12,
     // Ângulo total (rad) em que se abrem os projéteis de um disparo múltiplo.
     multiShotSpread: 0.3,
     // Requisito 4.3: invulnerabilidade de 1,5 s após sofrer dano.
     invulnerableDuration: 1.5,
-    stats: {
-      maxSpeed: 320,
-      accel: 280,
-      angularSpeed: 4.2,
-      friction: 0.8,
-      projectileDamage: 1,
-      fireInterval: 0.25,
-      projectileCount: 1,
-      piercing: 0,
-      projectileSpeed: 520,
-      projectileRange: 480,
-      // Requisito 17: surto de 160 px em 0,15 s (~1067 px/s), recarga de 2 s.
-      dashDistance: 160,
-      dashDuration: 0.15,
-      dashCooldownTime: 2,
-    },
+    stats: STANDARD_STATS,
   },
   // Requisito 3.1: tres tamanhos. Velocidade sorteada em [speedMin, speedMax] px/s.
+  // `splitCount`: quantos fragmentos o tamanho gera ao ser destruido (3.2).
   asteroids: {
-    large: { radius: 48, hp: 3, speedMin: 30, speedMax: 60 },
-    medium: { radius: 28, hp: 2, speedMin: 50, speedMax: 90 },
-    small: { radius: 14, hp: 1, speedMin: 70, speedMax: 130 },
-    // Requisito 3.2: cada fragmento sai do rumo do pai girado +-delta, com delta
-    // sorteado em [min, max] rad. Como min > 0, as duas direcoes sao sempre distintas.
+    large: { radius: 48, hp: 3, speedMin: 30, speedMax: 60, splitCount: 2 },
+    medium: { radius: 28, hp: 2, speedMin: 50, speedMax: 90, splitCount: 3 },
+    small: { radius: 14, hp: 1, speedMin: 70, speedMax: 130, splitCount: 0 },
+    // Requisito 3.2: os fragmentos saem em leque em torno do rumo do pai; o passo
+    // entre direcoes vizinhas e delta, sorteado em [min, max] rad. Como min > 0, as
+    // direcoes sao sempre distintas.
     splitAngle: { min: 0.3, max: 0.8 },
+    // Requisito 3.6: velocidade extra (px/s) que a quebra da aos fragmentos.
+    splitImpulse: 40,
   },
   // Requisitos 3.4 e 7.3: pontos por alvo destruido (chave = tamanho ou tipo).
-  score: { large: 20, medium: 50, small: 100 },
+  score: { large: 20, medium: 50, small: 100, hunter: 150, shooter: 200, miniBoss: 1000, boss: 3000 },
   // Colisoes: raio do projetil e dano que a nave sofre (requisito 4.2).
   collision: {
     projectileRadius: 3,
     asteroidDamage: 1,
     enemyProjectileDamage: 1,
+    // Dano que a nave sofre ao encostar em um inimigo (o chefe usa `contactDamage` do perfil).
+    enemyContactDamage: 1,
+  },
+  // Requisitos 7.1, 7.4: dois tipos de inimigo; o atirador so aparece a partir da onda 2.
+  enemies: {
+    hunter: { radius: 14, hp: 2, speed: 110, accel: 220, minWave: 1 },
+    shooter: {
+      radius: 14,
+      hp: 2,
+      speed: 70,
+      accel: 160,
+      minWave: 2,
+      preferredDistance: 260,
+      distanceTolerance: 40,
+      range: 420,
+      fireInterval: 1.8,
+      projectileSpeed: 260,
+      projectileRange: 600,
+    },
+  },
+  // Requisitos 8.1, 8.2: o mini chefe e mais fraco que o chefe. Padroes: leque e anel.
+  bosses: {
+    miniBoss: { radius: 32, hp: 20, speed: 35, accel: 70, contactDamage: 1, projectileDamage: 1, fanCount: 3, ringCount: 10 },
+    boss: { radius: 48, hp: 50, speed: 50, accel: 90, contactDamage: 2, projectileDamage: 1, fanCount: 5, ringCount: 16 },
+    patternDuration: 5,
+    projectileSpeed: 240,
+    projectileRange: 700,
+    fan: { spread: 0.9, fireInterval: 1 },
+    ring: { fireInterval: 1.8 },
+  },
+  // Requisitos 5.4, 5.5, 19.1, 19.2: tres dificuldades, de 1 a 5 ondas por no.
+  waves: {
+    minSpawnDistance: 200,
+    spawnAttempts: 20,
+    asteroidsPerWave: 0.5,
+    enemiesPerWave: 0.5,
+    difficulties: [
+      { enemyKinds: ['hunter'], asteroidCount: 3, enemyCount: 1, speedFactor: 1, minWaves: 1, maxWaves: 2 },
+      { enemyKinds: ['hunter', 'shooter'], asteroidCount: 4, enemyCount: 2, speedFactor: 1.15, minWaves: 2, maxWaves: 3 },
+      { enemyKinds: ['hunter', 'shooter'], asteroidCount: 5, enemyCount: 4, speedFactor: 1.3, minWaves: 3, maxWaves: 5 },
+    ],
   },
   // Requisito 9.5: o power-up some após 10 s sem ser coletado.
   powerUp: { lifetime: 10 },
-  // Requisito 8.1: chefe a cada cinco ondas.
-  boss: { everyNWaves: 5 },
   // Requisito 6.1: três opções por seleção de melhoria.
-  upgrades: { optionCount: 3 },
+  upgrades: {
+    optionCount: 3,
+    // Catálogo inicial (6.3, 22). Atributos e recargas: raridade comum, acumulam até `maxLevel`
+    // e até o teto do modelo. Modificações: nível 1, `step` é o valor inicial do comportamento.
+    catalog: [
+      // Tiro
+      { id: 'shotDamage', name: 'Munição reforçada', description: 'Aumenta o dano do projétil.', category: 'shot', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 5, stat: 'projectileDamage', step: 1 },
+      { id: 'fireRate', name: 'Gatilho rápido', description: 'Reduz o tempo entre tiros.', category: 'shot', type: 'cooldown', rarity: 'common', group: 'attribute', maxLevel: 5, stat: 'fireInterval', step: -0.03 },
+      { id: 'multiShot', name: 'Tiro múltiplo', description: 'Dispara um projétil a mais por vez.', category: 'shot', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 2, stat: 'projectileCount', step: 1 },
+      { id: 'pierce', name: 'Tiro perfurante', description: 'Os projéteis atravessam um alvo.', category: 'shot', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, trait: 'piercing', step: 1 },
+      { id: 'bounce', name: 'Tiro rebatedor', description: 'Os projéteis rebatem uma vez ao acertar.', category: 'shot', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, trait: 'projectileBounces', step: 1 },
+      { id: 'bounceCount', name: 'Rebatidas extras', description: 'Os projéteis rebatem mais uma vez.', category: 'shot', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 3, stat: 'projectileBounces', step: 1, requires: 'bounce' },
+      // Aceleração
+      { id: 'speed', name: 'Motores potentes', description: 'Aumenta a velocidade máxima da nave.', category: 'acceleration', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 4, stat: 'maxSpeed', step: 30 },
+      { id: 'friction', name: 'Casco liso', description: 'Reduz o atrito da nave.', category: 'acceleration', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 3, stat: 'friction', step: -0.15 },
+      { id: 'nimble', name: 'Giro ágil', description: 'A nave gira mais rápido.', category: 'acceleration', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, trait: 'angularSpeed', step: 1.2 },
+      // Impulso
+      { id: 'dashDistance', name: 'Impulso longo', description: 'Aumenta a distância do Impulso.', category: 'dash', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 4, stat: 'dashDistance', step: 30 },
+      { id: 'dashCooldown', name: 'Impulso frequente', description: 'Reduz a recarga do Impulso.', category: 'dash', type: 'cooldown', rarity: 'common', group: 'attribute', maxLevel: 4, stat: 'dashCooldownTime', step: -0.3 },
+      // Ajuda: drones
+      { id: 'drones', name: 'Drone', description: 'Um drone segue a nave e atira nos alvos próximos.', category: 'help', sub: 'drones', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, trait: 'droneCount', step: 1 },
+      { id: 'droneCount', name: 'Drone extra', description: 'Mais um drone acompanha a nave.', category: 'help', sub: 'drones', type: 'attribute', rarity: 'rare', group: 'attribute', maxLevel: 2, stat: 'droneCount', step: 1, requires: 'drones' },
+      // Ajuda: sustentação
+      { id: 'sustain', name: 'Casco reforçado', description: 'A nave começa com um ponto de vida a mais.', category: 'help', sub: 'sustain', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, trait: 'bonusHp', step: 1 },
+      { id: 'sustainHp', name: 'Blindagem extra', description: 'Mais um ponto de vida máximo.', category: 'help', sub: 'sustain', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 3, stat: 'bonusHp', step: 1, requires: 'sustain' },
+      // Ajuda: escudo
+      { id: 'shield', name: 'Escudo de impacto', description: 'Absorve um impacto e recarrega depois.', category: 'help', sub: 'shield', type: 'adjective', rarity: 'epic', group: 'modification', maxLevel: 1, trait: 'shieldRechargeTime', step: 8 },
+      { id: 'shieldRecharge', name: 'Recarga do escudo', description: 'O escudo recarrega mais rápido.', category: 'help', sub: 'shield', type: 'cooldown', rarity: 'common', group: 'attribute', maxLevel: 4, stat: 'shieldRechargeTime', step: -1, requires: 'shield' },
+      { id: 'shieldReflect', name: 'Escudo refletor', description: 'O escudo devolve o projétil inimigo atingido.', category: 'help', sub: 'shield', type: 'adjective', rarity: 'epic', group: 'modification', maxLevel: 1, trait: 'shieldReflect', step: 1, requires: 'shield' },
+      { id: 'shieldBlast', name: 'Escudo explosivo', description: 'O escudo causa dano aos alvos próximos no impacto.', category: 'help', sub: 'shield', type: 'adjective', rarity: 'epic', group: 'modification', maxLevel: 1, trait: 'shieldBlastDamage', step: 1, requires: 'shield' },
+      { id: 'shieldBlastPower', name: 'Explosão do escudo', description: 'Aumenta o dano do escudo explosivo.', category: 'help', sub: 'shield', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 3, stat: 'shieldBlastDamage', step: 1, requires: 'shieldBlast' },
+    ],
+  },
+  // Requisitos 24.1 a 24.3: o padrão é neutro e grátis; os outros dois têm benefício e problema.
+  models: [
+    {
+      id: 'standard',
+      name: 'Padrão',
+      description: 'Nave equilibrada, sem benefício nem problema.',
+      baseStats: STANDARD_STATS,
+      baseHp: STANDARD_HP,
+      limits: STANDARD_LIMITS,
+      price: 0,
+    },
+    {
+      id: 'interceptor',
+      name: 'Interceptor',
+      description: 'Rápida e ágil, mas frágil e com dano máximo menor.',
+      baseStats: { ...STANDARD_STATS, maxSpeed: 380, accel: 340, angularSpeed: 5 },
+      baseHp: 2,
+      limits: { ...STANDARD_LIMITS, maxSpeed: { max: 560 }, projectileDamage: { max: 4 } },
+      price: 150,
+    },
+    {
+      id: 'bulwark',
+      name: 'Couraça',
+      description: 'Resistente e com mais vida extra, mas lenta e de tiro mais vagaroso.',
+      baseStats: { ...STANDARD_STATS, maxSpeed: 260, accel: 220, angularSpeed: 3.4, fireInterval: 0.32 },
+      baseHp: 5,
+      limits: { ...STANDARD_LIMITS, maxSpeed: { max: 400 }, fireInterval: { min: 0.14 }, bonusHp: { max: 6 } },
+      price: 250,
+    },
+  ],
+  // Requisito 22.5: drones em órbita da nave.
+  drones: {
+    orbitRadius: 36,
+    followRate: 8,
+    range: 320,
+    fireInterval: 0.8,
+    damage: 1,
+    projectileSpeed: 480,
+    projectileRange: 340,
+  },
 })
 
 /**

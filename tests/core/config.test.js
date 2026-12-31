@@ -9,7 +9,9 @@ describe('GameConfig', () => {
   it('traz os valores fixados pelos requisitos', () => {
     expect(GameConfig.ship.invulnerableDuration).toBe(1.5) // 4.3
     expect(GameConfig.powerUp.lifetime).toBe(10) // 9.5
-    expect(GameConfig.boss.everyNWaves).toBe(5) // 8.1
+    expect(GameConfig.waves.difficulties).toHaveLength(3) // 19.1
+    expect(Math.max(...GameConfig.waves.difficulties.map((d) => d.maxWaves))).toBeLessThanOrEqual(5) // 5.4
+    expect(GameConfig.bosses.miniBoss.hp).toBeLessThan(GameConfig.bosses.boss.hp) // 8.1
     expect(GameConfig.upgrades.optionCount).toBe(3) // 6.1
   })
 

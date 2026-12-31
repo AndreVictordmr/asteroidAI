@@ -14,8 +14,9 @@
  * @typedef {Object} View
  * @property {GameState} state
  * @property {import('../core/physics.js').ShipInput} input Para desenhar a chama da propulsão.
- * @property {number} wave
- * @property {string} help Linha de ajuda dos controles.
+ * @property {{ name: string, wave: number, wavesTotal: number }} node Nó e onda atuais.
+ * @property {{ model: string, selected: string, build: string, message: string }} [panel] Painel de teste da prévia.
+ * @property {string[]} help Linhas de ajuda dos controles.
  */
 
 /**
@@ -97,32 +98,109 @@ export function createRenderer(canvas, cfg) {
 
   /** @param {GameState} state */
   function drawProjectiles(state) {
-    ctx.fillStyle = '#ff6'
     for (const p of state.projectiles) {
+      ctx.fillStyle = p.owner === 'enemy' ? '#f55' : '#ff6'
       ctx.beginPath()
-      ctx.arc(p.pos.x, p.pos.y, 2.5, 0, Math.PI * 2)
+      ctx.arc(p.pos.x, p.pos.y, p.owner === 'enemy' ? 3.5 : 2.5, 0, Math.PI * 2)
       ctx.fill()
     }
   }
 
+  /** @param {GameState} state */
+  function drawEnemies(state) {
+    ctx.lineWidth = 2
+    for (const e of state.enemies) {
+      const r = cfg.enemies[e.kind].radius
+      // Aponta para onde se move.
+      const angle = Math.atan2(e.vel.y, e.vel.x)
+      eachWrapCopy(e.pos, r, (x, y) => {
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(angle)
+        ctx.beginPath()
+        if (e.kind === 'hunter') {
+          // Batedor: "V" aberto, como no esboço.
+          ctx.moveTo(-r, -r)
+          ctx.lineTo(r, 0)
+          ctx.lineTo(-r, r)
+          ctx.lineTo(-r * 0.3, 0)
+          ctx.closePath()
+          ctx.strokeStyle = '#f84'
+        } else {
+          // Atirador: triângulo com um cano na frente.
+          ctx.moveTo(r, 0)
+          ctx.lineTo(-r, -r * 0.8)
+          ctx.lineTo(-r, r * 0.8)
+          ctx.closePath()
+          ctx.moveTo(r, 0)
+          ctx.lineTo(r * 1.6, 0)
+          ctx.strokeStyle = '#c6f'
+        }
+        ctx.stroke()
+        ctx.restore()
+      })
+    }
+  }
+
+  /** @param {GameState} state */
+  function drawBoss(state) {
+    const b = state.boss
+    if (!b) return
+    const r = cfg.bosses[b.profile].radius
+    ctx.lineWidth = 3
+    ctx.strokeStyle = b.profile === 'boss' ? '#f33' : '#fa3'
+    eachWrapCopy(b.pos, r, (x, y) => {
+      // Hexágono.
+      ctx.beginPath()
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2
+        const px = x + Math.cos(a) * r
+        const py = y + Math.sin(a) * r
+        if (i === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      }
+      ctx.closePath()
+      ctx.stroke()
+    })
+    // 8.3: barra de vida do chefe no topo.
+    const w = width * 0.5
+    const x0 = (width - w) / 2
+    ctx.fillStyle = '#333'
+    ctx.fillRect(x0, height - 24, w, 10)
+    ctx.fillStyle = ctx.strokeStyle
+    ctx.fillRect(x0, height - 24, w * Math.max(0, b.hp / b.maxHp), 10)
+  }
+
   /** @param {View} view */
-  function drawHud({ state, wave, help }) {
+  function drawHud({ state, node, help, panel }) {
     const ship = state.ship
     const speed = Math.hypot(ship.vel.x, ship.vel.y)
     const dashTimer = ship.dashTimer ?? 0
     const dashCooldown = ship.dashCooldown ?? 0
     const fireCooldown = ship.fireCooldown ?? 0
+    const shieldTime = ship.stats.shieldRechargeTime ?? 0
+    const shieldCooldown = ship.shieldCooldown ?? 0
     const lines = [
-      help,
-      `vida ${ship.hp} / ${ship.maxHp}   pontos ${state.score}   onda ${wave}   asteroides ${state.asteroids.length}`,
+      ...help,
+      `vida ${ship.hp} / ${ship.maxHp}   pontos ${state.score}`,
+      `nó: ${node.name}   onda ${node.wave} / ${node.wavesTotal}   asteroides ${state.asteroids.length}   inimigos ${state.enemies.length}`,
       `velocidade ${speed.toFixed(0)} / ${ship.stats.maxSpeed} px/s`,
       `tiro: ${fireCooldown > 0 ? 'recarregando ' + fireCooldown.toFixed(2) + ' s' : 'pronto'}`,
       `impulso: ${dashTimer > 0 ? 'em surto' : dashCooldown > 0 ? 'recarregando ' + dashCooldown.toFixed(2) + ' s' : 'pronto'}`,
+      ...(shieldTime > 0 ? [`escudo: ${shieldCooldown > 0 ? 'recarregando ' + shieldCooldown.toFixed(1) + ' s' : 'pronto'}`] : []),
     ]
+    if (panel) {
+      lines.push(
+        `modelo: ${panel.model}`,
+        `melhoria selecionada: ${panel.selected}`,
+        `build: ${panel.build}`,
+        ...(panel.message ? [panel.message] : []),
+      )
+    }
     ctx.fillStyle = '#9ab'
-    ctx.font = '14px monospace'
+    ctx.font = '13px monospace'
     ctx.textAlign = 'left'
-    lines.forEach((t, i) => ctx.fillText(t, 10, 20 + i * 18))
+    lines.forEach((t, i) => ctx.fillText(t, 10, 18 + i * 16))
 
     if (state.phase === 'ended') {
       ctx.fillStyle = '#f66'
@@ -134,12 +212,38 @@ export function createRenderer(canvas, cfg) {
     }
   }
 
+  /** @param {GameState} state */
+  function drawDrones(state) {
+    ctx.strokeStyle = '#6f9'
+    ctx.lineWidth = 2
+    for (const d of state.drones ?? []) {
+      ctx.beginPath()
+      ctx.rect(d.pos.x - 4, d.pos.y - 4, 8, 8)
+      ctx.stroke()
+    }
+  }
+
+  /** Anel do escudo de impacto em volta da nave quando ele está pronto. @param {GameState} state */
+  function drawShield(state) {
+    const ship = state.ship
+    if ((ship.stats.shieldRechargeTime ?? 0) <= 0 || (ship.shieldCooldown ?? 0) > 0) return
+    ctx.strokeStyle = 'rgba(102, 204, 255, 0.6)'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.arc(ship.pos.x, ship.pos.y, cfg.ship.radius * 1.7, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+
   return {
     render(view) {
       ctx.fillStyle = '#05050f'
       ctx.fillRect(0, 0, width, height)
       drawAsteroids(view.state)
+      drawEnemies(view.state)
+      drawBoss(view.state)
       drawProjectiles(view.state)
+      drawDrones(view.state)
+      drawShield(view.state)
       drawShip(view)
       drawHud(view)
     },

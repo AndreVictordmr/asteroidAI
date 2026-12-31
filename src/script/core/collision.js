@@ -1,29 +1,34 @@
 import { GameConfig } from './config.js'
 import { splitAsteroid } from './asteroids.js'
 import { pointsFor } from './scoring.js'
-import { wrap } from './vec2.js'
+import { scale, wrap, wrapDelta } from './vec2.js'
 
 /**
  * @typedef {import('./vec2.js').Vec2} Vec2
  * @typedef {import('./asteroids.js').Asteroid} Asteroid
+ * @typedef {import('./enemies.js').Enemy} Enemy
+ * @typedef {import('./enemies.js').Boss} Boss
  * @typedef {import('./physics.js').Projectile} Projectile
  * @typedef {import('./config.js').GameConfig} GameConfigType
  */
 
 /**
  * Nave com os campos de vida usados pelas colisoes (alem dos de `physics.js`).
- * @typedef {import('./physics.js').Ship & { hp: number, maxHp: number, invulnerableFor: number }} CombatShip
+ * @typedef {import('./physics.js').Ship & { hp: number, maxHp: number, invulnerableFor: number, shieldCooldown?: number }} CombatShip
  */
 
 /**
- * Parte do `RunState` do design usada em combate. `enemies` fica vazio ate a
- * tarefa 6 (as colisoes com inimigos entram junto com eles). `nextId` e o
- * proximo id livre para asteroides criados na divisao.
+ * Parte do `RunState` do design usada em combate. `boss` e null fora dos nos de
+ * chefe (ausente tambem vale null). `nextId` e o proximo id livre; ids de
+ * asteroides, inimigos e chefe nunca se repetem (o `nextId` serve aos fragmentos
+ * de asteroide criados na divisao).
  * @typedef {Object} GameState
  * @property {CombatShip} ship
  * @property {Asteroid[]} asteroids
- * @property {Array<{ id: number }>} enemies
+ * @property {Enemy[]} enemies
+ * @property {Boss | null} [boss]
  * @property {Projectile[]} projectiles
+ * @property {import('./drones.js').Drone[]} [drones] Drones da nave. Ausente vale [].
  * @property {number} score
  * @property {'playing' | 'waveCleared' | 'nodeCleared' | 'ended'} phase
  * @property {number} nextId
@@ -33,37 +38,21 @@ import { wrap } from './vec2.js'
  * Colisao detectada. Os numeros sao indices nas listas do estado em que a
  * deteccao rodou; `resolveCollisions` deve receber esse mesmo estado.
  * @typedef {{ type: 'projectileAsteroid', projectile: number, asteroid: number }
+ *   | { type: 'projectileEnemy', projectile: number, enemy: number }
+ *   | { type: 'projectileBoss', projectile: number }
  *   | { type: 'shipAsteroid', asteroid: number }
+ *   | { type: 'shipEnemy', enemy: number }
+ *   | { type: 'shipBoss' }
  *   | { type: 'shipProjectile', projectile: number }} Collision
  */
 
 /**
  * @typedef {{ type: 'explosion', at: Vec2, source: 'asteroid' | 'enemy' | 'boss' }
  *   | { type: 'shipDamaged' }
+ *   | { type: 'shieldAbsorbed' }
+ *   | { type: 'bossDefeated', profile: 'miniBoss' | 'boss' }
  *   | { type: 'runEnded' }} CollisionEvent
  */
-
-/**
- * Diferenca a - b pelo caminho mais curto, considerando o wrap da arena.
- * @param {Vec2} a
- * @param {Vec2} b
- * @param {{ width: number, height: number }} arena
- * @returns {Vec2}
- */
-function wrappedDelta(a, b, arena) {
-  return { x: axisDelta(a.x - b.x, arena.width), y: axisDelta(a.y - b.y, arena.height) }
-}
-
-/**
- * @param {number} d
- * @param {number} size
- * @returns {number}
- */
-function axisDelta(d, size) {
-  if (d > size / 2) return d - size
-  if (d < -size / 2) return d + size
-  return d
-}
 
 /**
  * Dois circulos se tocam quando a distancia (com wrap) e menor que a soma dos raios.
@@ -75,17 +64,16 @@ function axisDelta(d, size) {
  * @returns {boolean}
  */
 function overlaps(pa, ra, pb, rb, arena) {
-  const d = wrappedDelta(pa, pb, arena)
+  const d = wrapDelta(pa, pb, arena)
   const r = ra + rb
   return d.x * d.x + d.y * d.y < r * r
 }
 
 /**
  * Detecta colisoes circulo contra circulo, com wrap (nao altera o estado):
- * - projetil da nave ou do drone contra asteroide (pula alvos ja atravessados);
- * - nave contra asteroide;
+ * - projetil da nave ou do drone contra asteroide, inimigo e chefe (pula alvos ja atravessados);
+ * - nave contra asteroide, inimigo e chefe;
  * - nave contra projetil inimigo.
- * Inimigos ainda nao sao verificados (tarefa 6).
  * @param {GameState} state
  * @param {GameConfigType} [cfg]
  * @returns {Collision[]}
@@ -95,6 +83,7 @@ export function detectCollisions(state, cfg = GameConfig) {
   const hits = []
   const { arena } = cfg
   const pr = cfg.collision.projectileRadius
+  const boss = state.boss ?? null
 
   state.projectiles.forEach((p, i) => {
     if (p.owner === 'enemy') {
@@ -109,6 +98,17 @@ export function detectCollisions(state, cfg = GameConfig) {
         hits.push({ type: 'projectileAsteroid', projectile: i, asteroid: j })
       }
     })
+    state.enemies.forEach((e, j) => {
+      if (p.hitIds?.includes(e.id)) return
+      if (overlaps(p.pos, pr, e.pos, cfg.enemies[e.kind].radius, arena)) {
+        hits.push({ type: 'projectileEnemy', projectile: i, enemy: j })
+      }
+    })
+    if (boss && !p.hitIds?.includes(boss.id)) {
+      if (overlaps(p.pos, pr, boss.pos, cfg.bosses[boss.profile].radius, arena)) {
+        hits.push({ type: 'projectileBoss', projectile: i })
+      }
+    }
   })
 
   state.asteroids.forEach((a, j) => {
@@ -117,6 +117,16 @@ export function detectCollisions(state, cfg = GameConfig) {
     }
   })
 
+  state.enemies.forEach((e, j) => {
+    if (overlaps(state.ship.pos, cfg.ship.radius, e.pos, cfg.enemies[e.kind].radius, arena)) {
+      hits.push({ type: 'shipEnemy', enemy: j })
+    }
+  })
+
+  if (boss && overlaps(state.ship.pos, cfg.ship.radius, boss.pos, cfg.bosses[boss.profile].radius, arena)) {
+    hits.push({ type: 'shipBoss' })
+  }
+
   return hits
 }
 
@@ -124,10 +134,8 @@ export function detectCollisions(state, cfg = GameConfig) {
  * Aplica um impacto de perigo na nave (4.2, 4.3, 4.4). Sem efeito se a nave
  * esta invulneravel.
  *
- * PONTO DE ENTRADA DO ESCUDO DE IMPACTO (tarefa 7.4, requisitos 22.7 a 22.10):
- * antes de subtrair o dano, se `shieldRechargeTime > 0` e `shieldCooldown == 0`,
- * absorver o impacto, iniciar a recarga e acionar os adjetivos (refletor e dano).
- * Hoje o escudo da build nao existe, entao o dano passa direto.
+ * Aplica o dano ja sem escudo: o escudo de impacto (22.7 a 22.10) e tratado antes,
+ * na funcao `impact` dentro de `resolveCollisions`.
  * @param {GameState} state
  * @param {number} damage
  * @param {GameConfigType} cfg
@@ -147,17 +155,17 @@ function applyShipImpact(state, damage, cfg, events) {
 }
 
 /**
- * Rebate o projetil na superficie do asteroide: espelha a velocidade pela normal
+ * Rebate o projetil na superficie do alvo: espelha a velocidade pela normal
  * (do centro do alvo para o projetil), so se ele estava entrando, e o coloca
  * logo fora do alvo para nao acertar de novo no passo seguinte.
  * @param {Projectile} p
- * @param {Asteroid} a
+ * @param {{ pos: Vec2, radius: number }} a Alvo (asteroide, inimigo ou chefe).
  * @param {GameConfigType} cfg
  * @returns {Projectile}
  */
 function bounce(p, a, cfg) {
   const speed = Math.hypot(p.vel.x, p.vel.y)
-  const d = wrappedDelta(p.pos, a.pos, cfg.arena)
+  const d = wrapDelta(p.pos, a.pos, cfg.arena)
   const dist = Math.hypot(d.x, d.y)
   // Normal; se os centros coincidem, usa o sentido contrario ao do movimento.
   const n =
@@ -178,17 +186,37 @@ function bounce(p, a, cfg) {
 }
 
 /**
+ * O que acontece com o projetil depois de acertar um alvo (vale para asteroide,
+ * inimigo e chefe): atravessa, rebate ou some (`null`).
+ * @param {Projectile} p
+ * @param {{ id: number, pos: Vec2, radius: number }} target
+ * @param {GameConfigType} cfg
+ * @returns {Projectile | null}
+ */
+function afterHit(p, target, cfg) {
+  if (p.piercingLeft > 0) {
+    return { ...p, piercingLeft: p.piercingLeft - 1, hitIds: [...(p.hitIds ?? []), target.id] }
+  }
+  if (p.bouncesLeft > 0) return bounce(p, target, cfg)
+  return null
+}
+
+/**
  * Resolve as colisoes detectadas e devolve o novo estado e os eventos.
  *
- * Projetil contra asteroide (2.3, 3.2, 3.4, 6.15): o alvo perde `damage` de hp.
- * Se o hp chega a zero, o asteroide some, vira fragmentos (`splitAsteroid`), soma
- * os pontos do tamanho e emite 'explosion'. O projetil e tratado assim:
+ * Projetil contra asteroide, inimigo ou chefe (2.3, 3.2, 3.4, 6.15, 7.3, 8.4): o alvo
+ * perde `damage` de hp. Se o hp chega a zero o alvo some, soma os pontos do tamanho,
+ * tipo ou perfil (`pointsFor`) e emite 'explosion' (source 'asteroid', 'enemy' ou
+ * 'boss'). O asteroide ainda vira fragmentos (`splitAsteroid`) e o chefe emite
+ * tambem 'bossDefeated'. O projetil e tratado assim:
  *   1. `piercingLeft > 0`: atravessa, `piercingLeft` cai 1 e o id do alvo entra em `hitIds`;
  *   2. senao `bouncesLeft > 0`: rebate (ver `bounce`) e `bouncesLeft` cai 1;
  *   3. senao: e removido.
- * Um asteroide ja destruido neste passo nao e atingido de novo (o projetil segue).
- * Nave contra asteroide ou projetil inimigo: ver `applyShipImpact`. O asteroide
- * nao e destruido pelo contato; o projetil inimigo e sempre removido.
+ * Um alvo ja destruido neste passo nao e atingido de novo (o projetil segue).
+ * Nave contra asteroide, inimigo, chefe ou projetil inimigo: ver `applyShipImpact`.
+ * Dano: asteroide `collision.asteroidDamage`, inimigo `collision.enemyContactDamage`,
+ * chefe `contactDamage` do perfil, projetil inimigo o `damage` dele. Nenhum alvo e
+ * destruido pelo contato; o projetil inimigo e sempre removido.
  * Com a partida encerrada, nada muda. A invulnerabilidade so e ativada aqui; quem
  * a reduz com o tempo e o `step` da simulacao.
  * @param {GameState} state
@@ -204,11 +232,95 @@ export function resolveCollisions(state, hits, rng, cfg = GameConfig) {
   const events = []
   /** @type {Array<Asteroid | null>} */
   const asteroids = [...state.asteroids]
+  /** @type {Array<Enemy | null>} */
+  const enemies = [...state.enemies]
+  /** @type {Boss | null} */
+  let boss = state.boss ?? null
   /** @type {Array<Projectile | null>} */
   const projectiles = [...state.projectiles]
   /** @type {Omit<Asteroid, 'id'>[]} */
   const fragments = []
   let cur = state
+
+  // Dano a um asteroide, inimigo ou chefe (projetil ou explosao do escudo). Ao zerar o
+  // hp o alvo some, soma pontos e emite 'explosion' (asteroide ainda gera fragmentos).
+  /** @param {number} j @param {number} damage */
+  const damageAsteroid = (j, damage) => {
+    const a = asteroids[j]
+    if (!a) return
+    const hp = a.hp - damage
+    if (hp <= 0) {
+      asteroids[j] = null
+      fragments.push(...splitAsteroid(a, rng, cfg))
+      cur = { ...cur, score: cur.score + pointsFor(a.size, cfg.score) }
+      events.push({ type: 'explosion', at: a.pos, source: 'asteroid' })
+    } else {
+      asteroids[j] = { ...a, hp }
+    }
+  }
+  /** @param {number} j @param {number} damage */
+  const damageEnemy = (j, damage) => {
+    const e = enemies[j]
+    if (!e) return
+    const hp = e.hp - damage
+    if (hp <= 0) {
+      enemies[j] = null
+      cur = { ...cur, score: cur.score + pointsFor(e.kind, cfg.score) }
+      events.push({ type: 'explosion', at: e.pos, source: 'enemy' })
+    } else {
+      enemies[j] = { ...e, hp }
+    }
+  }
+  /** @param {number} damage */
+  const damageBoss = (damage) => {
+    if (!boss) return
+    const hp = boss.hp - damage
+    if (hp <= 0) {
+      cur = { ...cur, score: cur.score + pointsFor(boss.profile, cfg.score) }
+      events.push({ type: 'explosion', at: boss.pos, source: 'boss' })
+      events.push({ type: 'bossDefeated', profile: boss.profile })
+      boss = null
+    } else {
+      boss = { ...boss, hp }
+    }
+  }
+
+  // Impacto de perigo na nave, com escudo de impacto (22.7, 22.8). Escudo pronto
+  // (`shieldRechargeTime > 0` e `shieldCooldown == 0`): absorve o dano, inicia a recarga,
+  // da a invulnerabilidade normal (sem ela o mesmo contato estouraria o escudo e causaria
+  // dano no passo seguinte) e aciona os adjetivos. Em recarga, o dano e normal.
+  // `projIndex` e `p` so existem quando o perigo e um projetil inimigo.
+  /** @param {number} damage @param {number} [projIndex] @param {Projectile} [p] */
+  const impact = (damage, projIndex = -1, p) => {
+    const ship = cur.ship
+    if (ship.invulnerableFor > 0) return
+    const stats = ship.stats
+    const recharge = stats.shieldRechargeTime ?? 0
+    if (recharge <= 0 || (ship.shieldCooldown ?? 0) > 0) {
+      cur = applyShipImpact(cur, damage, cfg, events)
+      return
+    }
+    cur = { ...cur, ship: { ...ship, shieldCooldown: recharge, invulnerableFor: cfg.ship.invulnerableDuration } }
+    events.push({ type: 'shieldAbsorbed' })
+
+    // Refletor (22.9): o projetil inimigo volta como projetil da nave, direcao invertida.
+    if (p && (stats.shieldReflect ?? 0) > 0) {
+      projectiles[projIndex] = { ...p, vel: scale(p.vel, -1), traveled: 0, piercingLeft: 0, bouncesLeft: 0, owner: 'ship' }
+    }
+    // De dano (22.9): todo alvo dentro do raio do escudo perde `shieldBlastDamage`.
+    const blast = stats.shieldBlastDamage ?? 0
+    if (blast > 0) {
+      const radius = stats.shieldBlastRadius ?? 0
+      const at = ship.pos
+      asteroids.forEach((a, j) => {
+        if (a && overlaps(at, radius, a.pos, a.radius, cfg.arena)) damageAsteroid(j, blast)
+      })
+      enemies.forEach((e, j) => {
+        if (e && overlaps(at, radius, e.pos, cfg.enemies[e.kind].radius, cfg.arena)) damageEnemy(j, blast)
+      })
+      if (boss && overlaps(at, radius, boss.pos, cfg.bosses[boss.profile].radius, cfg.arena)) damageBoss(blast)
+    }
+  }
 
   for (const hit of hits) {
     if (hit.type === 'projectileAsteroid') {
@@ -216,34 +328,36 @@ export function resolveCollisions(state, hits, rng, cfg = GameConfig) {
       const a = asteroids[hit.asteroid]
       if (!p || !a || p.hitIds?.includes(a.id)) continue
 
-      const hp = a.hp - p.damage
-      if (hp <= 0) {
-        asteroids[hit.asteroid] = null
-        fragments.push(...splitAsteroid(a, rng, cfg))
-        cur = { ...cur, score: cur.score + pointsFor(a.size, cfg.score) }
-        events.push({ type: 'explosion', at: a.pos, source: 'asteroid' })
-      } else {
-        asteroids[hit.asteroid] = { ...a, hp }
-      }
+      damageAsteroid(hit.asteroid, p.damage)
+      projectiles[hit.projectile] = afterHit(p, a, cfg)
+    } else if (hit.type === 'projectileEnemy') {
+      const p = projectiles[hit.projectile]
+      const e = enemies[hit.enemy]
+      if (!p || !e || p.hitIds?.includes(e.id)) continue
 
-      if (p.piercingLeft > 0) {
-        projectiles[hit.projectile] = {
-          ...p,
-          piercingLeft: p.piercingLeft - 1,
-          hitIds: [...(p.hitIds ?? []), a.id],
-        }
-      } else if (p.bouncesLeft > 0) {
-        projectiles[hit.projectile] = bounce(p, a, cfg)
-      } else {
-        projectiles[hit.projectile] = null
-      }
+      damageEnemy(hit.enemy, p.damage)
+      projectiles[hit.projectile] = afterHit(p, { id: e.id, pos: e.pos, radius: cfg.enemies[e.kind].radius }, cfg)
+    } else if (hit.type === 'projectileBoss') {
+      const p = projectiles[hit.projectile]
+      if (!p || !boss || p.hitIds?.includes(boss.id)) continue
+
+      const target = { id: boss.id, pos: boss.pos, radius: cfg.bosses[boss.profile].radius }
+      damageBoss(p.damage)
+      projectiles[hit.projectile] = afterHit(p, target, cfg)
     } else if (hit.type === 'shipAsteroid') {
       if (!asteroids[hit.asteroid]) continue
-      cur = applyShipImpact(cur, cfg.collision.asteroidDamage, cfg, events)
+      impact(cfg.collision.asteroidDamage)
+    } else if (hit.type === 'shipEnemy') {
+      if (!enemies[hit.enemy]) continue
+      impact(cfg.collision.enemyContactDamage)
+    } else if (hit.type === 'shipBoss') {
+      if (!boss) continue
+      impact(cfg.bosses[boss.profile].contactDamage)
     } else {
-      if (!projectiles[hit.projectile]) continue
+      const p = projectiles[hit.projectile]
+      if (!p) continue
       projectiles[hit.projectile] = null
-      cur = applyShipImpact(cur, cfg.collision.enemyProjectileDamage, cfg, events)
+      impact(p.damage, hit.projectile, p)
     }
   }
 
@@ -255,6 +369,8 @@ export function resolveCollisions(state, hits, rng, cfg = GameConfig) {
     state: {
       ...cur,
       asteroids: [...asteroids.filter((a) => a !== null), ...created],
+      enemies: enemies.filter((e) => e !== null),
+      boss,
       projectiles: projectiles.filter((p) => p !== null),
       nextId,
     },

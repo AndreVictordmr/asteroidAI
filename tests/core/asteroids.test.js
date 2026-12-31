@@ -11,9 +11,9 @@ describe('splitAsteroid', () => {
     expect(r.map((a) => a.size)).toEqual(['medium', 'medium'])
   })
 
-  it('medio gera dois pequenos', () => {
+  it('medio gera tres pequenos', () => {
     const r = splitAsteroid(make('medium'), createRng(1))
-    expect(r.map((a) => a.size)).toEqual(['small', 'small'])
+    expect(r.map((a) => a.size)).toEqual(['small', 'small', 'small'])
   })
 
   it('pequeno nao gera nada', () => {
@@ -32,8 +32,8 @@ describe('splitAsteroid', () => {
         expect(f.radius).toBe(c.radius)
         expect(f.pos).toEqual({ x: 100, y: 100 })
         const s = Math.hypot(f.vel.x, f.vel.y)
-        expect(s).toBeGreaterThanOrEqual(c.speedMin - 1e-9)
-        expect(s).toBeLessThanOrEqual(c.speedMax + 1e-9)
+        expect(s).toBeGreaterThanOrEqual(c.speedMin + GameConfig.asteroids.splitImpulse - 1e-9)
+        expect(s).toBeLessThanOrEqual(c.speedMax + GameConfig.asteroids.splitImpulse + 1e-9)
       }
     }
   })

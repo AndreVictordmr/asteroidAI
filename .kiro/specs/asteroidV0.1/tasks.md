@@ -37,27 +37,29 @@ A partida é uma corrida por um mapa de nós (combate, evento, loja, mini chefe 
     - _Requisitos: 2.3, 3.4, 4.1, 4.2, 4.3, 4.4, 6.15_
   - [x] 4.3 Testes de propriedade: Properties 6, 8, 9, 11 e 12
     - _Requisitos: 2.3, 3.2, 3.3, 3.4, 4.2 a 4.4_
+  - [x] 4.4 Divisão do asteroide: médio vira 3 pequenos e os fragmentos recebem impulso (`splitCount` e `splitImpulse` em `GameConfig`); atualizar a Property 8
+    - _Requisitos: 3.2, 3.6_
 
 - [ ] 5. Checkpoint: rodar `npm test` e confirmar que tudo passa. Dúvidas, perguntar ao autor.
 
-- [ ] 6. Ondas, inimigos e chefe
-  - [ ] 6.1 Implementar `WaveGenerator` (`generate` e `difficultySpec` com três níveis, de uma a cinco ondas por nó) e distância mínima de spawn
+- [x] 6. Ondas, inimigos e chefe
+  - [x] 6.1 Implementar `WaveGenerator` (`generate` e `difficultySpec` com três níveis, de uma a cinco ondas por nó) e distância mínima de spawn
     - _Requisitos: 5.1 a 5.5, 7.4, 19.1, 19.2_
-  - [ ] 6.2 Implementar `stepEnemy` (caçador e atirador) e `stepBoss` (leque e anel, perfis `miniBoss` e `boss`)
+  - [x] 6.2 Implementar `stepEnemy` (caçador e atirador) e `stepBoss` (leque e anel, perfis `miniBoss` e `boss`)
     - _Requisitos: 7.1, 7.2, 7.3, 8.1, 8.2_
-  - [ ] 6.3 Testes de propriedade: Properties 13, 14, 19 e 20
+  - [x] 6.3 Testes de propriedade: Properties 13, 14, 19 e 20
     - _Requisitos: 5.4, 5.5, 7.2, 7.4, 8.1, 19.2_
 
-- [ ] 7. Modelos de nave e build
-  - [ ] 7.1 Implementar `ShipModels` (três modelos, limites por atributo) e a criação da nave a partir do modelo
+- [x] 7. Modelos de nave e build
+  - [x] 7.1 Implementar `ShipModels` (três modelos, limites por atributo) e a criação da nave a partir do modelo
     - _Requisitos: 4.1, 24.1, 24.2, 24.3, 24.5_
-  - [ ] 7.2 Implementar `computeStats`, `isComplete`, `addOrEvolve`, `removeUpgrade` e o catálogo inicial (pelo menos oito itens, um por categoria, adjetivo de rebatida e subcategorias de Ajuda)
+  - [x] 7.2 Implementar `computeStats`, `isComplete`, `addOrEvolve`, `removeUpgrade` e o catálogo inicial (pelo menos oito itens, um por categoria, adjetivo de rebatida e subcategorias de Ajuda)
     - _Requisitos: 6.3, 6.4, 6.5, 6.8 a 6.15, 22.1 a 22.4_
-  - [ ] 7.3 Implementar drones (seguem a nave e atiram em alvos no alcance)
+  - [x] 7.3 Implementar drones (seguem a nave e atiram em alvos no alcance)
     - _Requisitos: 22.2, 22.5_
-  - [ ] 7.4 Implementar o escudo de impacto (recarga, adjetivos refletor e de dano) na resolução de colisões
+  - [x] 7.4 Implementar o escudo de impacto (recarga, adjetivos refletor e de dano) na resolução de colisões
     - _Requisitos: 22.6 a 22.10_
-  - [ ] 7.5 Testes de propriedade: Properties 10, 16, 17, 39, 40 e 41
+  - [x] 7.5 Testes de propriedade: Properties 10, 16, 17, 39, 40 e 41
     - _Requisitos: 4.1, 6.4, 6.6, 6.11, 6.12, 22.5 a 22.10, 24.1 a 24.5_
 
 - [ ] 8. Power-ups temporários
@@ -129,5 +131,13 @@ A partida é uma corrida por um mapa de nós (combate, evento, loja, mini chefe 
 - Os testes de propriedade usam fast-check com no mínimo 100 execuções e o comentário `Feature: asteroidV0.1, Property N: ...`.
 - Valores numéricos de balanceamento são iniciais e ajustáveis em `GameConfig`.
 - Escudo é subcategoria de Ajuda (22.6). O catálogo de eventos fica vazio até o autor definir.
+- Ideias anotadas, sem implementar agora (autor ainda vai definir):
+  - Chefes: haverá mais de um chefe e mini chefe. O que importa é o comportamento (padrões de ataque, estilo bullet hell). A v0.1 fica com o básico (um perfil de cada, leque e anel).
+  - História: invasão; o personagem do jogador é o herói.
+  - Inimigos do esboço `docs/referencias/inimigos.png`:
+    - Satélite: explode ao contato e o dano em área atinge tudo no raio (nave, asteroides e inimigos).
+    - Ímã: não atira. As coisas próximas (asteroides, projéteis e a nave) passam a girar em volta dele, o que atrapalha o jogador.
+    - Asteroide: grande vira 2 médios e médio vira 3 pequenos; a quebra impulsiona as partes. Já no spec (3.2, 3.6) e na tarefa 4.4.
+  - Progressão: atirador, batedor e ímã aparecem pouco nas fases iniciais e cada vez mais com o avanço da corrida (camada do mapa), além da dificuldade do nó.
 - Novos arquivos do núcleo: `core/models.js`, `core/build.js`, `core/map.js`, `core/run.js`, `core/events.js`. `core/upgrades.js` e `core/shop.js` do `structure.md` passam a ser `core/build.js` e `core/shop.js` (loja permanente).
 

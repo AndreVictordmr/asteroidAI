@@ -89,9 +89,9 @@ describe('resolveCollisions: projetil contra asteroide', () => {
   it('destruir asteroide medio gera fragmentos com ids, soma pontos e emite explosion', () => {
     const s = state({ asteroids: [{ ...ast(1, 'medium', 100, 100), hp: 1 }], projectiles: [proj()] })
     const { state: r, events } = run(s)
-    expect(r.asteroids.map((a) => a.size)).toEqual(['small', 'small'])
-    expect(r.asteroids.map((a) => a.id)).toEqual([100, 101])
-    expect(r.nextId).toBe(102)
+    expect(r.asteroids.map((a) => a.size)).toEqual(['small', 'small', 'small'])
+    expect(r.asteroids.map((a) => a.id)).toEqual([100, 101, 102])
+    expect(r.nextId).toBe(103)
     expect(r.score).toBe(GameConfig.score.medium)
     expect(events).toEqual([{ type: 'explosion', at: { x: 100, y: 100 }, source: 'asteroid' }])
   })
