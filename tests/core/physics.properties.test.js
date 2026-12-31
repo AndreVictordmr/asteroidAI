@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import fc from 'fast-check'
 import { wrap, length } from '../../src/script/core/vec2.js'
 import { stepShip } from '../../src/script/core/physics.js'

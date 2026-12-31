@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import fc from 'fast-check'
 import { stepShip } from '../../src/script/core/physics.js'
 import { dashShipArb, dtArb, hugeArena } from '../helpers/arbitraries.js'

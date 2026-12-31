@@ -89,16 +89,16 @@ Fazer nesta ordem e só passar à próxima quando a anterior estiver fechada. De
   - [x] 9.6 Testes de propriedade: Properties 15, 34, 35, 36, 37 e 38
     - _Requisitos: 6.5, 18.1 a 18.5, 20.1 a 20.5, 21.1 a 21.6, 23.1 a 23.6_
 
-- [ ] 10. Pontuação, moeda e loja permanente
+- [x] 10. Pontuação, moeda e loja permanente
   - [x] 10.1 Implementar `pointsFor`, `nodeCoins`, `maybeCoinDrop`, `finishRun` e `purchase` (melhorias e modelos)
     - _Requisitos: 10.1 a 10.5, 11.1 a 11.8_
-  - [ ] 10.2 Testes de propriedade: Properties 24, 25, 26 e 27
+  - [x] 10.2 Testes de propriedade: Properties 24, 25, 26 e 27
     - _Requisitos: 10.1, 10.2, 10.3, 10.5, 11.2, 11.3, 11.4, 19.3_
 
-- [ ] 11. Salvamento
+- [x] 11. Salvamento
   - [x] 11.1 Implementar `printProgress`, `parseProgress` (versão 2, erro com `field`), `SaveSystem` e o adaptador de `localStorage`
     - _Requisitos: 12.1 a 12.8_
-  - [ ] 11.2 Testes de propriedade: Properties 28, 29 e 30
+  - [x] 11.2 Testes de propriedade: Properties 28, 29 e 30
     - _Requisitos: 12.3, 12.4 a 12.8_
 
 - [ ] 12. Simulação e laço de jogo
@@ -107,7 +107,7 @@ Fazer nesta ordem e só passar à próxima quando a anterior estiver fechada. De
     - _Requisitos: 2.1 a 4.4, 5.2, 5.3, 8.4, 17.1_
   - [ ] 12.2 Implementar `GameLoop` com passo fixo de 1/120 s, acumulador limitado e máquina de telas conforme o esquema docs/referencias/telas.png (ver 14.8), além de escolha de modelo, recompensa, evento, loja da partida, pausa, resumo e loja permanente
     - _Requisitos: 5.2, 5.3, 14.1 a 14.5, 16.2, 16.3, 18.2_
-  - [ ] 12.3 Testes de propriedade: Properties 31 e 32. Testes unitários das transições de tela e do chefe (8.4)
+  - [x] 12.3 Testes de propriedade: Properties 31 e 32. Testes unitários das transições de tela e do chefe (8.4)
     - _Requisitos: 14.3, 16.3_
 
 - [ ] 13. Checkpoint: rodar `npm test` e confirmar que tudo passa.
@@ -121,11 +121,12 @@ Fazer nesta ordem e só passar à próxima quando a anterior estiver fechada. De
     - _Requisitos: 6.7, 10.4, 11.1, 13.1_
   - [ ] 14.4 `AudioPlayer` com Web Audio, controle de volume no menu e música em repetição
     - _Requisitos: 15.1, 15.4, 15.5_
-  - [ ] 14.5 Configuração de jogo: `settings.json` em `src/assets/conf/`, `app/settings.js` (`detectInput`, `fitScale`, `parseSettings`), gravação em `asteroid.settings`
+  - [x] 14.5 Configuração de jogo: `settings.json` em `src/assets/conf/`, `app/settings.js` (`detectInput`, `fitScale`, `parseSettings`), gravação em `asteroid.settings`
+    - Feito só a parte lógica. A gravação em localStorage (steroid.settings) e a leitura de controle/toque ficam para depois (14.6 e 14.4).
     - _Requisitos: 25.1, 25.5, 26.1 a 26.4_
   - [ ] 14.6 `InputAdapter` com controle (Gamepad API) e toque, controles na tela em modo toque, escala do canvas ao redimensionar
     - _Requisitos: 25.2, 25.3, 25.4, 26.2_
-  - [ ] 14.7 Testes unitários de `detectInput`, `fitScale` e `parseSettings`
+  - [x] 14.7 Testes unitários de `detectInput`, `fitScale` e `parseSettings`
     - _Requisitos: 25.1, 25.5, 26.1, 26.3_
 
   - [ ] 14.8 Telas e fluxo do esquema do autor (docs/referencias/telas.png), nesta ordem: Menu → Jogo → cutscene → Arena (combate) → Mapa. Do Mapa: Info da nave, Config, nó de Boss e volta para a Arena do próximo nó. O Boss é uma Arena de combate com a mecânica do chefe, não uma tela própria. Game over volta ao Menu. O tutorial da arena foi riscado pelo autor: não fazer. Cutscene, Info da nave e Config entram como telas simples (a cutscene pode ser um quadro estático até haver arte)

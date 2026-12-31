@@ -5,8 +5,8 @@ import { getModel, createShip } from '../../src/script/core/models.js'
 import { stepCombat } from '../../src/script/core/simulation.js'
 import { createRng } from '../../src/script/core/rng.js'
 
-describe('Tiro rebatedor pela simula��o completa', () => {
-  it('o proj�til disparado rebate no asteroide e volta (vx inverte, rebatida cai para 0)', () => {
+describe('Tiro rebatedor pela simulação completa', () => {
+  it('o projétil disparado rebate no asteroide e volta (vx inverte, rebatida cai para 0)', () => {
     const model = getModel('standard', cfg)
     const build = addOrEvolve([], 'bounce', cfg.upgrades.catalog, model)
     const ship = { ...createShip(model, cfg, build), angle: 0, pos: { x: 100, y: 300 } }
