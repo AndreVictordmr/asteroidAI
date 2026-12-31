@@ -2,37 +2,41 @@
 
 Leia este arquivo no início de uma sessão nova. Atualize com o comando `<registro>` (regra em `.kiro/steering/registro.md`).
 
-Última atualização: 2026-12-26
+Última atualização: 2026-12-30
 
 ## Onde estamos
-- Tarefa 1 do `tasks.md` concluída. Próxima: **2.1** (`wrap` e `stepShip`), depois **2.2** (testes de propriedade 1 a 4, com o `asteroid-tester`).
-- `npm test`: 14 testes passando em 4 arquivos. `npm run build` passa (conferido na tarefa 1).
-- Git na `main`, árvore limpa. Commits: `666d953` (inicial), `2e281c5` (Node e Git pelo `tools/run.cmd`), `6df64d3` (registro e tarefa 1).
+- Tarefas 1 e 2 do `tasks.md` concluídas (2.1 com `asteroid-dev`, 2.2 com `asteroid-tester`). Próxima: **3.1** (disparo com recarga e remoção por alcance), depois **3.2** (Properties 5 e 7).
+- `npm test`: 29 testes passando em 6 arquivos.
+- Git na `main`. Último commit: `0325d2b` (teste registro). Há mudanças sem commit (abaixo): o autor faz o commit.
 
 ## O que existe
-- `src/script/core/vec2.js`: `vec2`, `add`, `sub`, `scale`, `length`. Sem `wrap` ainda.
+- `src/script/core/vec2.js`: `vec2`, `add`, `sub`, `scale`, `length` e `wrap(p, arena)`.
+- `src/script/core/physics.js`: `stepShip(ship, input, cfg, dt)` (rotação, propulsão, atrito, limite de velocidade, wrap). Devolve nave nova e preserva campos extras.
 - `src/script/core/rng.js`: `createRng(seed)` com `next()` em [0, 1) (mulberry32).
-- `src/script/core/config.js`: `GameConfig` congelado (passo fixo 1/120 s, arena 960×720, atributos iniciais da nave, invulnerabilidade 1,5 s, power-up 10 s, chefe a cada 5 ondas, 3 opções de melhoria).
-- `tests/helpers/`: `createMemoryStorage` e arbitraries `seedArb` e `vec2Arb`.
-- `tests/core/`: testes unitários de `vec2`, `rng` e `config`.
+- `src/script/core/config.js`: `GameConfig` congelado.
+- `tests/core/`: unitários de `vec2`, `rng`, `config`, `physics`; propriedades 1 a 4 em `physics.properties.test.js`.
+- `tests/helpers/`: `createMemoryStorage`, `seedArb`, `vec2Arb`, `arenaArb`, `shipStatsArb`, `shipArb(arena)`, `dtArb`.
 - `src/asteroid.html` com canvas. `src/script/game.js` está vazio.
-- Agentes em `.kiro/agents/`: `asteroid-dev` e `asteroid-tester`. Steering em `.kiro/steering/` (`tech.md`, `structure.md`, `registro.md`).
+- Agentes em `.kiro/agents/`: `asteroid-dev` e `asteroid-tester`. Steering em `.kiro/steering/`.
 - `tools/run.cmd`: coloca Node e Git no PATH e executa o comando recebido.
+- Sem commit ainda: `design.md`, `tasks.md`, `vec2.js`, `arbitraries.js`, `physics.js` e os dois testes de physics.
 
 ## Decisões tomadas
-- Pilha: JavaScript com JSDoc, Vite, Canvas 2D, Web Audio, Vitest e fast-check. Sem Electron. Progresso em JSON no `localStorage`. O spec foi ajustado para isso.
-- `Rng` é um objeto com `next()`. Os atributos da nave em `GameConfig` são valores iniciais inventados, ajustáveis.
-- Testes de propriedade ficam com o `asteroid-tester`. O `asteroid-dev` escreve só testes unitários.
-- Tecnologia fora da pilha exige avisar o autor e discutir antes (regra em `tech.md`).
-- Pipeline de testes (GitHub Actions) fica para depois: precisa de repositório publicado e de concordância do autor.
+- Pilha: JavaScript com JSDoc, Vite, Canvas 2D, Web Audio, Vitest e fast-check. Sem Electron. Progresso em JSON no `localStorage`.
+- `Rng` é um objeto com `next()`. Atributos da nave em `GameConfig` são valores iniciais inventados, ajustáveis.
+- `ShipConfig = { arena }` (anotado no `design.md`): as estatísticas vêm de `ship.stats`, então dá para passar o `GameConfig` inteiro como `cfg`.
+- Testes de propriedade ficam com o `asteroid-tester`. O `asteroid-dev` escreve só unitários.
+- Idempotência de `wrap` testada com tolerância de 1e-9 (arredondamento de ponto flutuante).
+- Tecnologia fora da pilha exige avisar o autor antes (regra em `tech.md`).
+- Pipeline de testes (GitHub Actions) fica para depois: precisa de repositório publicado e concordância do autor.
 
 ## Ambiente (esta máquina)
-- Node e Git estão fora do PATH e o PowerShell bloqueia o `npm.ps1`. Use sempre `.\tools\run.cmd npm test`, `.\tools\run.cmd git status`. Nunca `npm` ou `git` direto.
+- Node e Git fora do PATH e o PowerShell bloqueia o `npm.ps1`. Use sempre `.\tools\run.cmd npm test`, `.\tools\run.cmd git status`.
 - Node v26.15.1, npm 11.21.3, Git 2.56.1. Sem remoto no git.
 
 ## Pendências e riscos
-- `npm run dev` ainda não foi conferido (abre o navegador). A página está vazia.
-- Não se sabe se o Kiro aceita as regras de `permissions` dos agentes (sintaxe `*run.cmd ...`). Verificar ao usar `/agent swap`.
-- `npm audit`: 3 vulnerabilidades no Vitest 3 (só desenvolvimento). Atualizar para o Vitest 5 só depois de haver testes, e com aviso ao autor.
+- `npm run dev` ainda não foi conferido (a página está vazia).
+- Não se sabe se o Kiro aceita as regras de `permissions` dos agentes. O `asteroid-tester` teve um comando recusado (reescrever `tasks.md` junto com `git status`).
+- `npm audit`: 3 vulnerabilidades no Vitest 3 (só desenvolvimento). Atualizar para o Vitest 5 só depois de haver mais testes, com aviso ao autor.
 - Os agentes carregam o `design.md` inteiro a cada turno, o que pesa no contexto.
 - `jsconfig.json` ativa `checkJs` só no editor. Nenhuma ferramenta daqui roda essa checagem.

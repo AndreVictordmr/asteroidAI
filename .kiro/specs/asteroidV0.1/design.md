@@ -120,7 +120,7 @@ interface Vec2 { x: number; y: number }
 function wrap(p: Vec2, arena: { width: number; height: number }): Vec2
 
 // Atualiza a nave por dt. Aplica rotação, propulsão, atrito e limite de velocidade.
-function stepShip(ship: Ship, input: ShipInput, cfg: ShipConfig, dt: number): Ship
+function stepShip(ship: Ship, input: ShipInput, cfg: ShipConfig, dt: number): Ship  // ShipConfig = { arena }; as estatísticas vêm de ship.stats
 ```
 
 Regras de `stepShip`:

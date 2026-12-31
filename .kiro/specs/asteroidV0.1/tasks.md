@@ -13,9 +13,9 @@ Implementação em JavaScript puro com Vite, começando pelo núcleo puro (test�
   - _Requisitos: 16.3_
 
 - [ ] 2. Física e controle da nave
-  - [ ] 2.1 Implementar `wrap` e `stepShip` (rotação, propulsão, atrito, limite de velocidade)
+  - [x] 2.1 Implementar `wrap` e `stepShip` (rotação, propulsão, atrito, limite de velocidade)
     - _Requisitos: 1.1, 1.2, 1.3, 1.4, 1.5_
-  - [ ] 2.2 Testes de propriedade: Properties 1, 2, 3 e 4
+  - [x] 2.2 Testes de propriedade: Properties 1, 2, 3 e 4
     - _Requisitos: 1.1 a 1.5, 2.5, 3.5_
 
 - [ ] 3. Disparo e projéteis
