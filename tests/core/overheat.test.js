@@ -102,7 +102,7 @@ describe('cinco raridades e catalogo (6.9)', () => {
   const rarity = (id) => catalog.find((u) => u.id === id)?.rarity
   it('distribui as raridades do pedido', () => {
     const expected = {
-      common: ['shotDamage', 'fireRate', 'speed', 'friction', 'dashDistance', 'dashCooldown', 'bounceCount', 'sustainHp', 'shieldRecharge', 'multiShot'],
+      common: ['shotDamage', 'fireRate', 'speed', 'friction', 'dashDistance', 'dashCooldown', 'bounceCount', 'sustainHp', 'shieldRecharge', 'multiShot', 'shotRange'],
       uncommon: ['pierce', 'nimble', 'sustain', 'shieldBlastPower', 'droneCount'],
       rare: ['bounce', 'drones', 'shield', 'shieldReflect', 'machineGun', 'sphere'],
       epic: ['multiShotEpic', 'shieldBlast'],

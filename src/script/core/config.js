@@ -152,7 +152,7 @@ const STANDARD_STATS = {
   projectileCount: 1,
   piercing: 0,
   projectileSpeed: 520,
-  projectileRange: 480,
+  projectileRange: 650,
   // Requisito 17: surto de 160 px em 0,15 s (~1067 px/s), recarga de 2 s.
   dashDistance: 160,
   dashDuration: 0.15,
@@ -195,7 +195,7 @@ const STANDARD_LIMITS = {
   projectileCount: { max: 5 },
   piercing: { max: 3 },
   projectileSpeed: { max: 800 },
-  projectileRange: { max: 700 },
+  projectileRange: { max: 1000 },
   dashDistance: { max: 280 },
   dashCooldownTime: { min: 0.8 },
   projectileBounces: { max: 4 },
@@ -317,11 +317,12 @@ export const GameConfig = deepFreeze({
       { id: 'multiShot', name: 'Tiro múltiplo', description: 'Dispara um projétil a mais por vez.', category: 'shot', type: 'adjective', rarity: 'common', group: 'modification', exclusive: 'shot', maxLevel: 1, trait: 'projectileCount', step: 1 },
       { id: 'multiShotEpic', name: 'Tiro múltiplo épico', description: 'Dispara 5 projéteis por vez em leque.', category: 'shot', type: 'adjective', rarity: 'epic', group: 'modification', exclusive: 'shot', maxLevel: 1, trait: 'projectileCount', step: 4 },
       // Modos de tiro (22.3, 22.13): exclusivos entre si. `set` define os valores do modo; `limitDelta` baixa o teto de dano e o piso do intervalo.
-      { id: 'machineGun', name: 'Metralhadora', description: 'Tiros muito rápidos e fracos; esquenta mais devagar, mas trava por 1,5 s.', category: 'shot', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, exclusive: 'shot', set: { fireInterval: 0.08, projectileDamage: 0.6, heatCapacity: 30, overheatTime: 1.5 }, limitDelta: { projectileDamage: -2, fireInterval: -0.04 } },
+      { id: 'machineGun', name: 'Metralhadora', description: 'Tiros muito rápidos e fracos; esquenta mais devagar, mas trava por 1,5 s.', category: 'shot', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, exclusive: 'shot', set: { fireInterval: 0.08, projectileDamage: 0.6, projectileRange: 260, heatCapacity: 30, overheatTime: 1.5 }, limitDelta: { projectileDamage: -2, fireInterval: -0.04 } },
       { id: 'sphere', name: 'Esfera', description: 'Projétil lento que explode numa área pequena; esquenta rápido (resfria devagar) e trava por 2 s.', category: 'shot', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, exclusive: 'shot', set: { fireInterval: 0.7, heatCapacity: 3, heatDecay: 0.5, overheatTime: 2, projectileBlastDamage: 4, projectileBlastRadius: 50 } },
       { id: 'pierce', name: 'Tiro perfurante', description: 'Os projéteis atravessam um alvo.', category: 'shot', type: 'adjective', rarity: 'uncommon', group: 'modification', exclusive: 'shot', maxLevel: 1, trait: 'piercing', step: 1 },
       { id: 'bounce', name: 'Tiro rebatedor', description: 'Os projéteis rebatem uma vez ao acertar.', category: 'shot', type: 'adjective', rarity: 'rare', group: 'modification', exclusive: 'shot', maxLevel: 1, trait: 'projectileBounces', step: 1 },
       { id: 'bounceCount', name: 'Rebatidas extras', description: 'Os projéteis rebatem mais uma vez.', category: 'shot', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 3, stat: 'projectileBounces', step: 1, requires: 'bounce' },
+      { id: 'shotRange', name: 'Alcance do tiro', description: 'O projétil vai mais longe.', category: 'shot', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 4, stat: 'projectileRange', step: 70 },
       // Aceleração
       { id: 'speed', name: 'Motores potentes', description: 'Aumenta a velocidade máxima da nave.', category: 'acceleration', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 4, stat: 'maxSpeed', step: 30 },
       { id: 'friction', name: 'Casco liso', description: 'Reduz o atrito da nave.', category: 'acceleration', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 3, stat: 'friction', step: -0.15 },

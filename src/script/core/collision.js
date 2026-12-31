@@ -182,6 +182,8 @@ function bounce(p, a, cfg) {
     vel,
     pos: wrap({ x: a.pos.x + n.x * gap, y: a.pos.y + n.y * gap }, cfg.arena),
     bouncesLeft: p.bouncesLeft - 1,
+    // O alcance renova a cada rebatida, para o tiro nao sumir logo depois de rebater.
+    traveled: 0,
   }
 }
 

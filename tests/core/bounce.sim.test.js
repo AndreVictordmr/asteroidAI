@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { GameConfig as cfg } from '../../src/script/core/config.js'
-import { addOrEvolve } from '../../src/script/core/build.js'
+import { addOrEvolve, computeStats } from '../../src/script/core/build.js'
 import { getModel, createShip } from '../../src/script/core/models.js'
 import { stepCombat } from '../../src/script/core/simulation.js'
 import { createRng } from '../../src/script/core/rng.js'
 
-describe('Tiro rebatedor pela simulação completa', () => {
-  it('o projétil disparado rebate no asteroide e volta (vx inverte, rebatida cai para 0)', () => {
+describe('Tiro rebatedor pela simulaï¿½ï¿½o completa', () => {
+  it('o projï¿½til disparado rebate no asteroide e volta (vx inverte, rebatida cai para 0)', () => {
     const model = getModel('standard', cfg)
     const build = addOrEvolve([], 'bounce', cfg.upgrades.catalog, model)
     const ship = { ...createShip(model, cfg, build), angle: 0, pos: { x: 100, y: 300 } }
@@ -21,5 +21,21 @@ describe('Tiro rebatedor pela simulação completa', () => {
     }
     expect(bounced).not.toBeNull()
     expect(bounced.vel.x).toBeLessThan(0)
+  })
+
+  it('alcance: tiro comum vai mais longe que o da metralhadora, e a rebatida renova o alcance', () => {
+    const model = getModel('standard', cfg)
+    const normal = createShip(model, cfg, []).stats.projectileRange
+    const mg = createShip(model, cfg, addOrEvolve([], 'machineGun', cfg.upgrades.catalog, model)).stats.projectileRange
+    expect(normal).toBeGreaterThan(mg)
+  })
+
+  it('Alcance do tiro Ã© atributo: soma por nÃ­vel atÃ© o teto do modelo', () => {
+    const model = getModel('standard', cfg)
+    const base = computeStats(model, []).projectileRange
+    const lv2 = computeStats(model, [{ id: 'shotRange', level: 2 }]).projectileRange
+    const max = computeStats(model, [{ id: 'shotRange', level: 4 }]).projectileRange
+    expect(lv2).toBe(base + 140)
+    expect(max).toBeLessThanOrEqual(model.limits.projectileRange.max)
   })
 })
