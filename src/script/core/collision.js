@@ -30,6 +30,7 @@ import { scale, wrap, wrapDelta } from './vec2.js'
  * @property {Projectile[]} projectiles
  * @property {import('./drones.js').Drone[]} [drones] Drones da nave. Ausente vale [].
  * @property {number} score
+ * @property {number} [coins] Moeda da corrida (10.1). Ausente vale 0; só `step` a soma.
  * @property {'playing' | 'waveCleared' | 'nodeCleared' | 'ended'} phase
  * @property {number} nextId
  */

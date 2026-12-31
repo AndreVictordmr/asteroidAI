@@ -262,7 +262,9 @@ const STANDARD_LIMITS = {
  * @property {MapConfig} map
  * @property {RewardConfig} rewards
  * @property {ShopConfig} shop
- * @property {{ nodeCoins: Record<string, number> }} currency Moeda por no concluido (10.2), por dificuldade (1 a 3), 'miniBoss' e 'boss'.
+ * @property {{ nodeCoins: Record<string, number>, drops: Record<string, { chance: number, amount: number }> }} currency Moeda por no concluido (10.2), por dificuldade (1 a 3), 'miniBoss' e 'boss'; `drops` e a moeda solta ao destruir (10.1).
+ * @property {{ priceByRarity: Record<'common' | 'uncommon' | 'rare' | 'epic' | 'legendary', number> }} permanentShop Preco das melhorias na loja permanente.
+ * @property {{ defaultUnlockedUpgrades: string[], defaultUnlockedModels: string[] }} progress Liberado por padrao (11.6, 12.2).
  * @property {EventDef[]} events Catalogo de eventos (20.3). Vazio e valido.
  */
 
@@ -465,6 +467,23 @@ export const GameConfig = deepFreeze({
   // Requisitos 8.4, 10.2, 19.3: moeda por no concluido (cresce com a dificuldade).
   currency: {
     nodeCoins: { 1: 20, 2: 35, 3: 55, miniBoss: 80, boss: 150 },
+    // Requisito 10.1: chance (0 a 1) e quantidade de moeda ao destruir cada tipo. Fonte secundária.
+    drops: {
+      large: { chance: 0.05, amount: 1 },
+      medium: { chance: 0.08, amount: 1 },
+      small: { chance: 0.1, amount: 1 },
+      hunter: { chance: 0.25, amount: 2 },
+      shooter: { chance: 0.3, amount: 3 },
+    },
+  },
+  // Requisitos 11.1 a 11.8: loja permanente. Preço das melhorias por raridade (os modelos têm `price`).
+  permanentShop: {
+    priceByRarity: { common: 40, uncommon: 80, rare: 150, epic: 300, legendary: 600 },
+  },
+  // Requisitos 11.6, 12.2, 24.1: o que está liberado em um progresso novo (pelo menos um por categoria).
+  progress: {
+    defaultUnlockedUpgrades: ['shotDamage', 'fireRate', 'speed', 'friction', 'dashDistance', 'dashCooldown', 'sustain', 'sustainHp'],
+    defaultUnlockedModels: ['standard'],
   },
   // Requisito 20.3: catalogo de eventos. Vazio ate o autor definir; o no vira passagem (20.4).
   events: [],

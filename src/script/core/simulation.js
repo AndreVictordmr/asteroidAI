@@ -5,6 +5,7 @@ import { stepEnemy, stepBoss } from './enemies.js'
 import { syncDrones, stepDrones, syncGuards, stepGuards, isGuard } from './drones.js'
 import { generate } from './waves.js'
 import { add, scale, wrap } from './vec2.js'
+import { maybeCoinDrop } from './scoring.js'
 
 /**
  * @typedef {import('./collision.js').GameState} GameState
@@ -76,12 +77,20 @@ export function stepCombat(state, input, dt, rng, cfg = GameConfig) {
     projectiles: projectiles.concat(fired.projectiles, droneStep.shots, enemyShots),
   }
   const resolved = resolveCollisions(next, detectCollisions(next, cfg), rng, cfg)
+  // Moeda solta (10.1): cada asteroide ou inimigo que sumiu neste passo sorteia um drop.
+  // O sorteio vem depois de todo o resto, para nao mudar o rng das quebras de asteroide.
+  const aliveA = new Set(resolved.state.asteroids.map((a) => a.id))
+  const aliveE = new Set(resolved.state.enemies.map((e) => e.id))
+  let dropped = 0
+  for (const a of next.asteroids) if (!aliveA.has(a.id)) dropped += maybeCoinDrop(a.size, cfg.currency, rng)
+  for (const e of next.enemies) if (!aliveE.has(e.id)) dropped += maybeCoinDrop(e.kind, cfg.currency, rng)
+  const finalState = dropped > 0 ? { ...resolved.state, coins: (resolved.state.coins ?? 0) + dropped } : resolved.state
   // Eventos de som: disparo da nave e inicio do Impulso.
   /** @type {Array<{ type: 'shot' } | { type: 'dash' }>} */
   const extra = []
   if (fired.projectiles.length > 0) extra.push({ type: 'shot' })
   if ((moved.dashTimer ?? 0) > (state.ship.dashTimer ?? 0)) extra.push({ type: 'dash' })
-  return { state: resolved.state, events: [...extra, ...resolved.events] }
+  return { state: finalState, events: [...extra, ...resolved.events] }
 }
 
 /**

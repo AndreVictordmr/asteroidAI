@@ -90,20 +90,20 @@ Fazer nesta ordem e só passar à próxima quando a anterior estiver fechada. De
     - _Requisitos: 6.5, 18.1 a 18.5, 20.1 a 20.5, 21.1 a 21.6, 23.1 a 23.6_
 
 - [ ] 10. Pontuação, moeda e loja permanente
-  - [ ] 10.1 Implementar `pointsFor`, `nodeCoins`, `maybeCoinDrop`, `finishRun` e `purchase` (melhorias e modelos)
+  - [x] 10.1 Implementar `pointsFor`, `nodeCoins`, `maybeCoinDrop`, `finishRun` e `purchase` (melhorias e modelos)
     - _Requisitos: 10.1 a 10.5, 11.1 a 11.8_
   - [ ] 10.2 Testes de propriedade: Properties 24, 25, 26 e 27
     - _Requisitos: 10.1, 10.2, 10.3, 10.5, 11.2, 11.3, 11.4, 19.3_
 
 - [ ] 11. Salvamento
-  - [ ] 11.1 Implementar `printProgress`, `parseProgress` (versão 2, erro com `field`), `SaveSystem` e o adaptador de `localStorage`
+  - [x] 11.1 Implementar `printProgress`, `parseProgress` (versão 2, erro com `field`), `SaveSystem` e o adaptador de `localStorage`
     - _Requisitos: 12.1 a 12.8_
   - [ ] 11.2 Testes de propriedade: Properties 28, 29 e 30
     - _Requisitos: 12.3, 12.4 a 12.8_
 
 - [ ] 12. Simulação e laço de jogo
   - [x] 12.1 Implementar `Simulation.step` na ordem definida no design, com impulso, drones e fim de nó, e emitir `GameEvent`
-    - Feito: step em core/simulation.js (combate, fim de onda com waves.clearDelay, fim de nó, eventos shot e dash). Drop de moeda (maybeCoinDrop) entra na tarefa 10.1.
+    - Feito: step em core/simulation.js (combate, fim de onda com waves.clearDelay, fim de nó, eventos shot e dash). Drop de moeda (maybeCoinDrop) feito na 10.1.
     - _Requisitos: 2.1 a 4.4, 5.2, 5.3, 8.4, 17.1_
   - [ ] 12.2 Implementar `GameLoop` com passo fixo de 1/120 s, acumulador limitado e máquina de telas conforme o esquema docs/referencias/telas.png (ver 14.8), além de escolha de modelo, recompensa, evento, loja da partida, pausa, resumo e loja permanente
     - _Requisitos: 5.2, 5.3, 14.1 a 14.5, 16.2, 16.3, 18.2_

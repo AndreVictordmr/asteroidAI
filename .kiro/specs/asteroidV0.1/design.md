@@ -179,7 +179,7 @@ type GameEvent =
   | { type: 'runEnded' }
 ```
 
-`step` executa, em ordem: física das entidades, disparo da nave, comportamento de inimigos e chefe, colisões, divisão de asteroides, drops de moeda, verificação de fim de onda, de fim do nó (última onda concluída ou chefe derrotado) e de fim de partida. A passagem entre nós, as recompensas e as lojas ficam no `RunFlow`. Implementação (12.1): `step` chama `stepCombat` e, em um `RunState` com `map`, controla a fase: `playing` vazio vira `waveCleared` (espera `waves.clearDelay` e gera a próxima onda com `waveTimer`) ou `nodeCleared` (última onda, mini chefe ou chefe). `nodeCleared` e `ended` congelam o estado. Drop de moeda fica para a 10.1.
+`step` executa, em ordem: física das entidades, disparo da nave, comportamento de inimigos e chefe, colisões, divisão de asteroides, drops de moeda, verificação de fim de onda, de fim do nó (última onda concluída ou chefe derrotado) e de fim de partida. A passagem entre nós, as recompensas e as lojas ficam no `RunFlow`. Implementação (12.1): `step` chama `stepCombat` e, em um `RunState` com `map`, controla a fase: `playing` vazio vira `waveCleared` (espera `waves.clearDelay` e gera a próxima onda com `waveTimer`) ou `nodeCleared` (última onda, mini chefe ou chefe). `nodeCleared` e `ended` congelam o estado. Drop de moeda (10.1): ao fim de stepCombat, cada asteroide (por tamanho) ou inimigo (por tipo) que sumiu no passo sorteia maybeCoinDrop com o ng, depois de todos os outros sorteios do passo; a moeda soma em GameState.coins. Chefe não solta moeda (paga pelo nó). Chances em GameConfig.currency.drops.
 
 ### CollisionSystem
 
@@ -377,7 +377,7 @@ type PurchaseResult =
   | { ok: false; reason: 'insufficientFunds' | 'alreadyUnlocked' | 'unknownItem' }
 
 type ShopItemRef = { kind: 'upgrade'; id: string } | { kind: 'model'; id: string }
-function purchase(progress: ProgressData, item: ShopItemRef, upgrades: BuildUpgrade[], models: ShipModel[]): PurchaseResult
+function purchase(progress: ProgressData, item: ShopItemRef, upgrades: BuildUpgrade[], models: ShipModel[], priceByRarity?: Record<Rarity, number>): PurchaseResult   // preço da melhoria vem de GameConfig.permanentShop.priceByRarity
 function priceOf(item: ShopItemRef, upgrades: BuildUpgrade[], models: ShipModel[]): number | null
 ```
 
@@ -386,7 +386,7 @@ A loja libera Melhorias_de_Partida e Modelos_de_Nave. Ela não concede melhorias
 
 ```ts
 function printProgress(data: ProgressData): string                 // Impressor / Serializador: JSON válido
-function parseProgress(text: string): Result<ProgressData, ParseError>   // Analisador
+function parseProgress(text: string, cfg?: GameConfig): { ok: true; data: ProgressData } | { ok: false; error: ParseError }   // Analisador; cfg valida os ids\nfunction initialProgress(cfg?: GameConfig): ProgressData   // 12.2; liberados por padrão em GameConfig.progress
 
 interface ParseError { field: string; message: string }
 ```
