@@ -2,46 +2,39 @@
 
 Leia este arquivo no início de uma sessão nova. Atualize com o comando `<registro>` (regra em `.kiro/steering/registro.md`).
 
-Última atualização: 2026-12-30
+Última atualização: 2026-12-31
 
 ## Onde estamos
-- Concluídas: 1, 2.1, 2.2, 3.1, 3.2. Próxima: **2.3** (Impulso no `stepShip`) e **2.4** (Property 33). Depois, tarefa 4.
-- Spec reescrito nesta sessão: corrida por mapa de nós, build por categorias, loja permanente que libera itens e modelos de nave. 24 requisitos, 41 propriedades.
-- `npm test`: 42 testes passando em 8 arquivos (15 rodadas seguidas sem falha após a correção do `wrap`).
-- Git na `main`, último commit `9d0f399` (teste tiro). Sem commit: `src/script/core/vec2.js` (correção do `wrap`).
+- Concluídas: tarefas 1 a 7 (8 removida com o Requisito 9). Próxima: **9** (mapa, corrida, recompensa de combate, loja da partida, eventos; propriedades 15, 34 a 38).
+- `npm test`: 212 testes passando em 27 arquivos. `npm run build` passa.
+- Git na `main`, último commit `4d4a86b` (inimigos + powerups). Sem commit: tarefas 7.1 a 7.7, remoção dos power-ups, HUD do calor, ajustes de spec.
 
 ## O que existe
-- `core/vec2.js`: `vec2`, `add`, `sub`, `scale`, `length`, `wrap`.
-- `core/physics.js`: `stepShip`, `fireShip` (recarga, leque com `multiShotSpread`), `stepProjectile` (remove ao atingir o alcance).
-- `core/rng.js` (`createRng`, mulberry32) e `core/config.js` (`GameConfig` congelado).
-- `tests/core/`: unitários de vec2, rng, config, physics e projéteis; propriedades 1 a 4 (`physics.properties`) e 5 e 7 (`projectiles.properties`).
-- `tests/helpers/`: `createMemoryStorage` e arbitraries (nave, arena, dt, disparo, projétil).
-- `src/asteroid.html` com canvas; `game.js` vazio. `src/assets/img/` só para imagens do jogo (vazia, com `.gitkeep`).
-- `docs/referencias/`: esboços do autor (`modelo_move`, `modelo_sis`, `tipos`).
+- `core/`: vec2 (wrap, wrapDelta), rng, config, physics (stepShip com Impulso, fireShip com calor e esfera, stepProjectile), asteroids (grande→2 médios, médio→3 pequenos, impulso na quebra), collision (atravessar, rebater, escudo de impacto, explosão da esfera), scoring, waves (difficultySpec, generate por nó), enemies (caçador, atirador, chefe e mini chefe com leque e anel), models (3 modelos, createShip), build (23 itens, computeStats, addOrEvolve, removeUpgrade, activeCategories, isExclusiveBlocked), drones, simulation (stepCombat).
+- `app/loop.js` (passo fixo), `app/preview.js` (TEMPORÁRIO: nós fixos combate 1→3, mini chefe, chefe; painel de teste Q/E/F e modelos 1/2/3), `adapters/input.js` (teclado), `adapters/renderer.js` (formas básicas, HUD, barras do chefe e do calor). `game.js` só liga as partes.
+- Testes: unitários e propriedades 1 a 20 (sem 15 e 18), 33 e 39 a 43.
+- `docs/referencias/`: esboços do autor (movimento, sistema, tipos, inimigos, modificações, mini chefe, chefes 1 a 3). `src/assets/img`, `aud` e `conf` vazios.
 - Backup do spec antigo em `.kiro/specs/asteroidV0.1.bak` (apagar quando o autor aprovar).
 
 ## Decisões tomadas
-- Pilha: JS com JSDoc, Vite, Canvas 2D, Web Audio, Vitest, fast-check. Progresso em JSON no `localStorage`.
-- Vite com `root: 'src'`; build em `dist/`. Caminhos relativos a `src/` (ex.: `./assets/img/x.png`).
-- Comandos da nave: girar, propulsão, atirar e Impulso (surto curto para a frente; base só movimento).
-- Partida: mapa em camadas (losango) com nós de combate (dificuldade 1 a 3, de 1 a 5 ondas), evento, loja, mini chefe e chefe. Camadas fixas de loja e de mini chefe.
-- Moeda única: vem sobretudo dos nós, drop secundário. Sobra vira Saldo. Loja do mapa: até 6 itens, renovação paga.
-- Build: categorias Tiro, Aceleração, Impulso e Ajuda (só subcategorias: drones, sustentação, escudo). Dois grupos: Modificações (adjetivos e Ajuda; fixas, só evento remove ou troca) e Melhorias_de_Atributo (valores e recargas, acumulam até o teto; `requires` para valores de uma modificação).
-- Recompensa de combate: sorteia grupo (peso maior para atributo) e categoria ativa; evolui, concede ou dá moeda.
-- Escudo da build: ativado no impacto, com recarga; adjetivos refletor e de dano. Separado do power-up temporário.
-- Loja permanente libera melhorias e três modelos de nave (padrão neutro grátis; dois com benefício e problema). `ProgressData` versão 2.
-- Exemplos do autor ("tipo", "por exemplo") servem para entender a ideia: perguntar se viram elemento ou desconsiderar.
-- `wrapAxis` só soma `size` quando o resto é negativo, o que garante a idempotência exata.
-- Velocidade do projétil não soma a da nave. `multiShotSpread` = 0,3 rad (valor inicial).
-- Propriedades ficam com o `asteroid-tester`; o `asteroid-dev` escreve só unitários.
+- Pilha: JS com JSDoc, Vite (`root: 'src'`), Canvas 2D, Web Audio, Vitest, fast-check. JSON no `localStorage`.
+- Partida: mapa de nós (combate 1 a 3 com 1 a 5 ondas, evento, loja, mini chefe, chefe). Moeda única; a sobra vira Saldo. A loja permanente libera melhorias e modelos.
+- Build: Tiro, Aceleração, Impulso e Ajuda (só subcategorias: drones, sustentação, escudo). Modificações fixas (só evento remove ou troca); atributos acumulam até o teto do modelo. Cinco raridades.
+- Tiro: superaquecimento em toda arma. Modos exclusivos: metralhadora (rara, trava 1,5 s) e esfera (rara, explosão em área, trava 2 s, resfriamento 0,5/s). Múltiplo comum (2) e épico (5).
+- Power-ups temporários removidos (Requisito 9 e Properties 21 a 23 marcados como removidos).
+- Entrada por teclado, controle e toque; tela com escala mínima e máxima (Req. 25 e 26, tarefa 14).
+- Exemplos do autor ("tipo") servem para entender: perguntar se viram elemento.
+- Propriedades com o `asteroid-tester`; `asteroid-dev` escreve só unitários; `game.js`, `app/` e `adapters/` ficam comigo.
+- Durante `npm run dev`, cada arquivo salvo recarrega a página (Vite). Para jogar enquanto agentes editam: `npm run build` e `npm run preview`.
 
 ## Ambiente (esta máquina)
 - Node e Git fora do PATH; PowerShell bloqueia `npm.ps1`. Use `.\tools\run.cmd npm test`, `.\tools\run.cmd git status`.
 - Node v26.15.1, npm 11.21.3, Git 2.56.1. Sem remoto.
+- PowerShell 5.1: `Set-Content -Encoding UTF8` grava BOM. Gravar com `[IO.File]::WriteAllText` e UTF8 sem BOM.
 
 ## Pendências e riscos
-- Catálogo de eventos vazio até o autor definir. Conteúdo concreto das modificações (ex.: impulso com dano) ainda não decidido.
-- `npm run dev` conferido só por HTTP (página, script e imagem respondem 200); a página ainda está vazia.
+- A confirmar com o autor: escudo também dá invulnerabilidade ao absorver; esfera ignora melhorias de dano do tiro; adjetivo de Impulso (6.13) e movimentação nova de Aceleração (22.4) ainda sem item.
+- Anotado sem implementar (Notas do `tasks.md`): chefes com três etapas, mini chefes elite, satélite, ímã, progressão de inimigos pela camada do mapa, história de invasão.
+- Catálogo de eventos vazio até o autor definir.
 - `npm audit`: 3 vulnerabilidades no Vitest 3 (só desenvolvimento). Atualizar só com aviso ao autor.
-- Os agentes carregam o `design.md` inteiro (agora maior), o que pesa no contexto.
-- `checkJs` só roda no editor.
+- O `design.md` cresceu e pesa no contexto dos agentes. `checkJs` só roda no editor.

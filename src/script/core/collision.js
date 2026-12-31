@@ -322,12 +322,34 @@ export function resolveCollisions(state, hits, rng, cfg = GameConfig) {
     }
   }
 
+  // Esfera (22.3): explode na area ao acertar. Atinge asteroides, inimigos e chefe cujo circulo
+  // toca o raio em torno do ponto de impacto; nunca a nave. O dano direto `damage` nao se aplica:
+  // todos, inclusive o alvo atingido, perdem `blastDamage`.
+  /** @param {Projectile} p */
+  const detonate = (p) => {
+    const at = p.pos
+    const radius = p.blastRadius ?? 0
+    const dmg = p.blastDamage ?? 0
+    asteroids.forEach((a, j) => {
+      if (a && overlaps(at, radius, a.pos, a.radius, cfg.arena)) damageAsteroid(j, dmg)
+    })
+    enemies.forEach((e, j) => {
+      if (e && overlaps(at, radius, e.pos, cfg.enemies[e.kind].radius, cfg.arena)) damageEnemy(j, dmg)
+    })
+    if (boss && overlaps(at, radius, boss.pos, cfg.bosses[boss.profile].radius, cfg.arena)) damageBoss(dmg)
+  }
+
   for (const hit of hits) {
     if (hit.type === 'projectileAsteroid') {
       const p = projectiles[hit.projectile]
       const a = asteroids[hit.asteroid]
       if (!p || !a || p.hitIds?.includes(a.id)) continue
 
+      if ((p.blastDamage ?? 0) > 0) {
+        projectiles[hit.projectile] = null
+        detonate(p)
+        continue
+      }
       damageAsteroid(hit.asteroid, p.damage)
       projectiles[hit.projectile] = afterHit(p, a, cfg)
     } else if (hit.type === 'projectileEnemy') {
@@ -335,12 +357,22 @@ export function resolveCollisions(state, hits, rng, cfg = GameConfig) {
       const e = enemies[hit.enemy]
       if (!p || !e || p.hitIds?.includes(e.id)) continue
 
+      if ((p.blastDamage ?? 0) > 0) {
+        projectiles[hit.projectile] = null
+        detonate(p)
+        continue
+      }
       damageEnemy(hit.enemy, p.damage)
       projectiles[hit.projectile] = afterHit(p, { id: e.id, pos: e.pos, radius: cfg.enemies[e.kind].radius }, cfg)
     } else if (hit.type === 'projectileBoss') {
       const p = projectiles[hit.projectile]
       if (!p || !boss || p.hitIds?.includes(boss.id)) continue
 
+      if ((p.blastDamage ?? 0) > 0) {
+        projectiles[hit.projectile] = null
+        detonate(p)
+        continue
+      }
       const target = { id: boss.id, pos: boss.pos, radius: cfg.bosses[boss.profile].radius }
       damageBoss(p.damage)
       projectiles[hit.projectile] = afterHit(p, target, cfg)

@@ -68,6 +68,24 @@ export function activeCategories(build, catalog = GameConfig.upgrades.catalog) {
 }
 
 /**
+ * Uma Modificação com grupo `exclusive` fica bloqueada quando outra Modificação do
+ * mesmo grupo já está instalada (22.13). Use também ao montar candidatos de
+ * recompensa e de loja. Melhorias sem `exclusive` nunca são bloqueadas.
+ * @param {BuildEntry[]} build
+ * @param {BuildUpgrade} u
+ * @param {BuildUpgrade[]} [catalog]
+ * @returns {boolean}
+ */
+export function isExclusiveBlocked(build, u, catalog = GameConfig.upgrades.catalog) {
+  if (!u.exclusive) return false
+  return build.some((e) => e.id !== u.id && find(catalog, e.id)?.exclusive === u.exclusive)
+}
+
+/**
+ * Ordem de computeStats: base do modelo, `set` das Modificações, soma dos `step`,
+ * teto e piso (com `limitDelta` somado). Ids desconhecidos e melhorias cuja
+ * Modificação exigida não está instalada são ignorados.
+ *
  * Estatísticas da nave: `baseStats` do modelo mais `level * step` de cada entrada,
  * limitadas a `model.limits` (6.4, 6.11, 24.5). Ids desconhecidos e melhorias cuja
  * Modificação exigida não está instalada são ignorados.
@@ -79,16 +97,30 @@ export function activeCategories(build, catalog = GameConfig.upgrades.catalog) {
 export function computeStats(model, build, catalog = GameConfig.upgrades.catalog) {
   /** @type {Record<string, number>} */
   const stats = { ...model.baseStats }
+  /** @type {Array<[BuildEntry, BuildUpgrade]>} */
+  const active = []
   for (const entry of build) {
     const u = find(catalog, entry.id)
-    const key = u && statKey(u)
-    if (!u || !key || !requirementMet(build, u)) continue
-    stats[key] = (stats[key] ?? 0) + entry.level * (u.step ?? 0)
+    if (u && requirementMet(build, u)) active.push([entry, u])
+  }
+  // 1) `set` das Modificações define valores (modo de tiro).
+  for (const [, u] of active) Object.assign(stats, u.set)
+  // 2) Soma dos `step`.
+  for (const [entry, u] of active) {
+    const key = statKey(u)
+    if (key) stats[key] = (stats[key] ?? 0) + entry.level * (u.step ?? 0)
+  }
+  // 3) Teto e piso do modelo, com `limitDelta` das Modificações somado.
+  /** @type {Record<string, number>} */
+  const delta = {}
+  for (const [, u] of active) {
+    for (const [key, d] of Object.entries(u.limitDelta ?? {})) delta[key] = (delta[key] ?? 0) + d
   }
   for (const [key, limit] of Object.entries(model.limits)) {
     if (stats[key] === undefined) continue
-    if (limit.max !== undefined) stats[key] = Math.min(stats[key], limit.max)
-    if (limit.min !== undefined) stats[key] = Math.max(stats[key], limit.min)
+    const d = delta[key] ?? 0
+    if (limit.max !== undefined) stats[key] = Math.min(stats[key], limit.max + d)
+    if (limit.min !== undefined) stats[key] = Math.max(stats[key], limit.min + d)
   }
   return /** @type {ShipStats} */ (stats)
 }
@@ -131,7 +163,7 @@ export function isComplete(model, build, u, catalog = GameConfig.upgrades.catalo
  */
 export function addOrEvolve(build, id, catalog = GameConfig.upgrades.catalog, model) {
   const u = find(catalog, id)
-  if (!u || !requirementMet(build, u)) return build
+  if (!u || !requirementMet(build, u) || isExclusiveBlocked(build, u, catalog)) return build
 
   const current = build.find((e) => e.id === id)
   if (u.group === 'modification') {

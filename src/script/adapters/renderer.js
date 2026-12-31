@@ -99,9 +99,10 @@ export function createRenderer(canvas, cfg) {
   /** @param {GameState} state */
   function drawProjectiles(state) {
     for (const p of state.projectiles) {
-      ctx.fillStyle = p.owner === 'enemy' ? '#f55' : '#ff6'
+      const sphere = (p.blastDamage ?? 0) > 0
+      ctx.fillStyle = p.owner === 'enemy' ? '#f55' : sphere ? '#f6f' : '#ff6'
       ctx.beginPath()
-      ctx.arc(p.pos.x, p.pos.y, p.owner === 'enemy' ? 3.5 : 2.5, 0, Math.PI * 2)
+      ctx.arc(p.pos.x, p.pos.y, p.owner === 'enemy' ? 3.5 : sphere ? 6 : 2.5, 0, Math.PI * 2)
       ctx.fill()
     }
   }
@@ -180,12 +181,15 @@ export function createRenderer(canvas, cfg) {
     const fireCooldown = ship.fireCooldown ?? 0
     const shieldTime = ship.stats.shieldRechargeTime ?? 0
     const shieldCooldown = ship.shieldCooldown ?? 0
+    const heatCapacity = ship.stats.heatCapacity ?? 0
+    const heat = ship.heat ?? 0
+    const overheat = ship.overheatTimer ?? 0
     const lines = [
       ...help,
       `vida ${ship.hp} / ${ship.maxHp}   pontos ${state.score}`,
       `nó: ${node.name}   onda ${node.wave} / ${node.wavesTotal}   asteroides ${state.asteroids.length}   inimigos ${state.enemies.length}`,
       `velocidade ${speed.toFixed(0)} / ${ship.stats.maxSpeed} px/s`,
-      `tiro: ${fireCooldown > 0 ? 'recarregando ' + fireCooldown.toFixed(2) + ' s' : 'pronto'}`,
+      `tiro: ${overheat > 0 ? 'SUPERAQUECIDO ' + overheat.toFixed(1) + ' s' : fireCooldown > 0 ? 'recarregando ' + fireCooldown.toFixed(2) + ' s' : 'pronto'}`,
       `impulso: ${dashTimer > 0 ? 'em surto' : dashCooldown > 0 ? 'recarregando ' + dashCooldown.toFixed(2) + ' s' : 'pronto'}`,
       ...(shieldTime > 0 ? [`escudo: ${shieldCooldown > 0 ? 'recarregando ' + shieldCooldown.toFixed(1) + ' s' : 'pronto'}`] : []),
     ]
@@ -201,6 +205,20 @@ export function createRenderer(canvas, cfg) {
     ctx.font = '13px monospace'
     ctx.textAlign = 'left'
     lines.forEach((t, i) => ctx.fillText(t, 10, 18 + i * 16))
+
+    // 2.9: barra de calor da arma no canto inferior esquerdo; vermelha ao superaquecer.
+    if (heatCapacity > 0) {
+      const bw = 160
+      const x0 = 10
+      const y0 = height - 24
+      ctx.fillStyle = '#333'
+      ctx.fillRect(x0, y0, bw, 10)
+      ctx.fillStyle = overheat > 0 ? '#f33' : '#fb3'
+      const frac = overheat > 0 ? overheat / (ship.stats.overheatTime || 1) : heat / heatCapacity
+      ctx.fillRect(x0, y0, bw * Math.min(1, Math.max(0, frac)), 10)
+      ctx.fillStyle = '#9ab'
+      ctx.fillText(overheat > 0 ? 'superaquecido' : 'calor', x0 + bw + 8, y0 + 9)
+    }
 
     if (state.phase === 'ended') {
       ctx.fillStyle = '#f66'

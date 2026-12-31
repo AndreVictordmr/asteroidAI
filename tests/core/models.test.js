@@ -65,7 +65,6 @@ describe('createShip', () => {
         dashTimer: 0,
         dashCooldown: 0,
         shieldCooldown: 0,
-        effects: [],
       })
       expect(ship.dashDir).toEqual({ x: 0, y: 0 })
     }

@@ -26,6 +26,8 @@ import { add, scale, length, wrap } from './vec2.js'
  * @property {number} [dashTimer] Tempo restante do surto (s). Ausente vale 0.
  * @property {number} [dashCooldown] Recarga restante do Impulso (s). Ausente vale 0.
  * @property {Vec2} [dashDir] Direção do surto em andamento.
+ * @property {number} [heat] Calor da arma. Ausente vale 0.
+ * @property {number} [overheatTimer] Tempo restante do bloqueio por superaquecimento (s). Ausente vale 0.
  */
 
 /**
@@ -119,6 +121,8 @@ export function stepShip(ship, input, cfg, dt) {
  * @property {number} piercingLeft
  * @property {number} bouncesLeft
  * @property {number[]} [hitIds] Ids de alvos ja atingidos ao atravessar (evita acertar o mesmo alvo a cada passo). Ausente vale [].
+ * @property {number} [blastDamage] Esfera: dano em area ao acertar um alvo (22.3). Ausente vale 0 (tiro comum).
+ * @property {number} [blastRadius] Esfera: raio da explosao (px). Ausente vale 0.
  * @property {'ship' | 'enemy' | 'drone'} owner
  */
 
@@ -137,13 +141,31 @@ export function stepShip(ship, input, cfg, dt) {
 export function fireShip(ship, input, cfg, dt) {
   const { stats } = ship
   const cooldown = ship.fireCooldown ?? 0
+  // Superaquecimento (2.6, 2.7): so existe com `heatCapacity` > 0; senao o calor e ignorado.
+  const capacity = stats.heatCapacity ?? 0
+  const heating = capacity > 0
+  let heat = ship.heat ?? 0
+  let overheat = ship.overheatTimer ?? 0
+  const blocked = heating && overheat > 0
 
-  if (!input.fire || cooldown > 0) {
-    return { ship: { ...ship, fireCooldown: Math.max(0, cooldown - dt) }, projectiles: [] }
+  if (!input.fire || cooldown > 0 || blocked) {
+    const next = { ...ship, fireCooldown: Math.max(0, cooldown - dt) }
+    if (!heating) return { ship: next, projectiles: [] }
+    if (blocked) {
+      // Travada: o bloqueio diminui; ao fim o calor volta a zero.
+      overheat = Math.max(0, overheat - dt)
+      if (overheat <= 0) heat = 0
+    } else {
+      heat = Math.max(0, heat - (stats.heatDecay ?? 0) * dt)
+    }
+    return { ship: { ...next, heat, overheatTimer: overheat }, projectiles: [] }
   }
 
   const count = stats.projectileCount
   const spread = cfg.ship.multiShotSpread
+  const blastDamage = stats.projectileBlastDamage ?? 0
+  // Esfera: explode ao acertar, nao atravessa nem rebate.
+  const sphere = blastDamage > 0 ? { blastDamage, blastRadius: stats.projectileBlastRadius ?? 0 } : {}
   const projectiles = []
   for (let i = 0; i < count; i++) {
     const offset = count > 1 ? (i / (count - 1) - 0.5) * spread : 0
@@ -155,12 +177,23 @@ export function fireShip(ship, input, cfg, dt) {
       damage: stats.projectileDamage,
       traveled: 0,
       range: stats.projectileRange,
-      piercingLeft: stats.piercing,
-      bouncesLeft: stats.projectileBounces ?? 0,
+      piercingLeft: blastDamage > 0 ? 0 : stats.piercing,
+      bouncesLeft: blastDamage > 0 ? 0 : (stats.projectileBounces ?? 0),
       owner: /** @type {const} */ ('ship'),
+      ...sphere,
     })
   }
-  return { ship: { ...ship, fireCooldown: stats.fireInterval }, projectiles }
+  const fired = { ...ship, fireCooldown: stats.fireInterval }
+  if (!heating) return { ship: fired, projectiles }
+
+  // Cada disparo soma calor; ao chegar ao limite a arma trava por `overheatTime`.
+  heat += stats.heatPerShot ?? 0
+  if (heat >= capacity) {
+    const time = stats.overheatTime ?? 0
+    if (time > 0) overheat = time
+    else heat = 0
+  }
+  return { ship: { ...fired, heat, overheatTimer: overheat }, projectiles }
 }
 
 /**

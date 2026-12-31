@@ -31,9 +31,14 @@ describe('catálogo inicial', () => {
 
   it('cada item é coerente: modificação tem nível 1 e todos apontam para uma estatística', () => {
     for (const u of catalog) {
-      expect(u.stat ?? u.trait, u.id).toBeDefined()
-      expect(u.step, u.id).toBeTypeOf('number')
-      expect(Object.keys(standard.baseStats)).toContain(u.stat ?? u.trait)
+      // Modificacao de modo de tiro define valores por set, sem stat/trait/step.
+      if (u.set) {
+        for (const key of Object.keys(u.set)) expect(Object.keys(standard.baseStats), u.id + '.set.' + key).toContain(key)
+      } else {
+        expect(u.stat ?? u.trait, u.id).toBeDefined()
+        expect(u.step, u.id).toBeTypeOf('number')
+        expect(Object.keys(standard.baseStats)).toContain(u.stat ?? u.trait)
+      }
       if (u.group === 'modification') expect(u.maxLevel).toBe(1)
       if (u.requires) expect(get(u.requires)?.group).toBe('modification')
     }

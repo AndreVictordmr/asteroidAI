@@ -14,7 +14,7 @@ A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite
 - **Estilo visual**: 2D vista de cima, com gráficos simples (formas vetoriais ou pixel art). Arte final está fora do escopo da v0.1.
 - **Jogador**: um jogador, sem multiplayer.
 - **Escopo da v0.1**: um laço de jogo completo e jogável (partida, melhorias, morte, progressão permanente). Conteúdo extenso (muitos chefes, muitas armas, narrativa) fica para versões futuras.
-- **"Algumas outras coisas"**: interpretadas como os itens de apoio incluídos aqui: inimigos além de asteroides, chefe, power-ups temporários, pontuação, menu e áudio básico. Outros itens devem ser definidos pelo usuário.
+- **"Algumas outras coisas"**: interpretadas como os itens de apoio incluídos aqui: inimigos além de asteroides, chefe, pontuação, menu e áudio básico. Outros itens devem ser definidos pelo usuário.
 - **Valores numéricos** (tempos, quantidades, percentuais) são valores iniciais de referência e podem ser ajustados no design e no balanceamento.
 
 ## Glossary
@@ -34,7 +34,6 @@ A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite
 - **Melhoria_Liberada**: Melhoria_de_Partida que o Jogador liberou na Loja_Permanente e que pode ser sorteada nas Partidas futuras.
 - **Moeda**: único recurso do Jogo. É coletada durante a Partida e gasta nos Nós_de_Loja. A que sobra ao fim da Partida soma-se ao Saldo.
 - **Loja_Permanente**: tela onde o Jogador gasta o Saldo para liberar Melhorias_de_Partida. Não concede melhorias de atributo.
-- **Power_Up**: item temporário coletado na Arena que concede um efeito por tempo limitado.
 - **Pontos_de_Vida**: quantidade de dano que a Nave suporta antes de ser destruída.
 - **Pontuação**: valor numérico que mede o desempenho do Jogador na Partida.
 - **Recompensa_de_Combate**: Melhoria_de_Partida sorteada e concedida ao concluir um Nó_de_Combate.
@@ -55,7 +54,8 @@ A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite
 - **Dificuldade**: nível de um Nó_de_Combate que define tipos de Inimigo, quantidades e número de Ondas.
 - **Drone**: auxiliar da Nave, obtido por Melhoria_de_Partida, que a segue e dispara.
 - **Configuração_de_Jogo**: preferências do Jogador (volume, tamanho mínimo e máximo de tela, tipo de entrada). Os padrões ficam em `src/assets/conf/`.
-- **Raridade**: nível de raridade de uma Melhoria_de_Partida, que influencia o sorteio e o custo.
+- **Raridade**: nível de raridade de uma Melhoria_de_Partida (comum, incomum, raro, épico, lendário), que influencia o sorteio e o custo.
+- **Superaquecimento**: bloqueio temporário do disparo quando o calor da arma chega ao limite.
 - **Estoque**: conjunto de até seis Melhorias_de_Partida à venda em um Nó_de_Loja.
 - **Modificação**: Melhoria_de_Partida que muda o comportamento da Nave: os Adjetivos e as Modificações de subcategoria de Ajuda (drones e escudo). Depois de instalada, só um Nó_de_Evento específico a remove ou troca. O valor dela pode ser melhorado por Melhorias_de_Atributo.
 - **Melhoria_de_Atributo**: Melhoria_de_Partida que altera um valor numérico (inclusive tempos de recarga), seja da Nave ou de uma Modificação instalada. É mais comum e aparece mais nas Recompensas_de_Combate. Pode ser acumulada.
@@ -88,6 +88,10 @@ A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite
 3. WHEN um Projétil da Nave colide com um Asteroide ou Inimigo, THE Jogo SHALL aplicar o dano do Projétil ao alvo e remover o Projétil.
 4. WHEN um Projétil percorre a distância máxima de alcance sem colidir, THE Jogo SHALL remover o Projétil.
 5. WHEN um Projétil da Nave cruza uma borda da Arena, THE Jogo SHALL reposicioná-lo na borda oposta.
+6. WHEN a Nave dispara, THE Jogo SHALL somar calor à arma. WHILE a Nave não dispara, THE Jogo SHALL reduzir o calor com o tempo.
+7. WHEN o calor atinge o limite da arma, THE Jogo SHALL superaquecer a arma: a Nave SHALL ignorar comandos de disparo pelo tempo de superaquecimento e, ao fim, o calor volta a zero.
+8. THE Jogo SHALL definir calor por disparo, limite de calor, resfriamento e tempo de superaquecimento como atributos da arma, alteráveis pela build. O tiro de esfera SHALL ter o maior tempo de superaquecimento.
+9. WHILE uma Partida está em andamento, THE Jogo SHALL exibir o calor da arma e indicar o superaquecimento.
 
 ### Requirement 3: Divisão de asteroides
 
@@ -141,7 +145,7 @@ A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite
 6. WHEN uma nova Partida começa, THE Jogo SHALL remover todas as Melhorias_de_Partida da Partida anterior.
 7. THE Jogo SHALL exibir o nome, a Categoria_de_Build, a Raridade e a descrição do efeito de cada Melhoria_de_Partida oferecida.
 8. THE Jogo SHALL oferecer pelo menos uma Melhoria_de_Partida que altere o comportamento da Nave, e não apenas um atributo, como um tipo de tiro diferente ou uma movimentação diferente.
-9. THE Jogo SHALL atribuir a cada Melhoria_de_Partida uma Raridade, com pelo menos três níveis definidos por configuração.
+9. THE Jogo SHALL atribuir a cada Melhoria_de_Partida uma Raridade entre cinco níveis: comum, incomum, raro, épico e lendário.
 10. THE Jogo SHALL classificar cada Melhoria_de_Partida em um Tipo_de_Melhoria: Atributo, Adjetivo ou Recarga.
 11. A Melhoria_de_Partida do tipo Atributo SHALL ter Raridade baixa e alterar um valor numérico da Nave, sem ultrapassar o Teto_de_Atributo do Modelo_de_Nave.
 12. WHEN o valor de um atributo atinge o Teto_de_Atributo, THE Jogo SHALL considerar completas as Melhorias_de_Partida de Atributo daquele valor.
@@ -174,18 +178,9 @@ A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite
 3. WHILE um Chefe está ativo, THE Jogo SHALL exibir a barra de Pontos_de_Vida do Chefe.
 4. WHEN os Pontos_de_Vida do Chefe chegam a zero, THE Jogo SHALL concluir o nó, conceder Moeda adicional definida por configuração e a Recompensa_de_Combate. WHEN o Chefe derrotado é o do Nó_de_Chefe, THE Jogo SHALL encerrar a Partida com vitória.
 
-### Requirement 9: Power-ups
+### Requirement 9: Power-ups temporários (removido)
 
-**User Story:** Como jogador, quero coletar itens temporários, para obter vantagens táticas durante a onda.
-
-#### Acceptance Criteria
-
-1. WHEN um Asteroide ou Inimigo é destruído, THE Jogo SHALL gerar um Power_Up com probabilidade definida por configuração.
-2. WHEN a Nave colide com um Power_Up, THE Jogo SHALL aplicar o efeito do Power_Up e remover o item da Arena.
-3. WHILE o efeito de um Power_Up está ativo, THE Jogo SHALL exibir o tempo restante do efeito.
-4. WHEN a duração de um Power_Up termina, THE Jogo SHALL remover o efeito da Nave.
-5. WHEN um Power_Up permanece na Arena por 10 segundos sem ser coletado, THE Jogo SHALL removê-lo.
-6. THE Jogo SHALL oferecer pelo menos três tipos de Power_Up na v0.1, incluindo escudo, disparo rápido e recuperação de Pontos_de_Vida.
+Removido a pedido do autor. As melhorias ficam todas na build (Requisitos 6, 22 e 23), e a arena solta só Moeda (10.1). A numeração foi mantida para não mudar as referências.
 
 ### Requirement 10: Moeda
 
@@ -340,7 +335,7 @@ A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite
 
 1. THE Jogo SHALL organizar as Melhorias_de_Partida nas Categorias_de_Build Tiro, Aceleração, Impulso e Ajuda. O Escudo é subcategoria de Ajuda.
 2. THE Categoria_de_Build Ajuda SHALL ser dividida somente em subcategorias, e toda Melhoria_de_Partida de Ajuda pertence a uma subcategoria e é uma Modificação. A v0.1 SHALL ter pelo menos as subcategorias de drones que atiram, de sustentação (mais Pontos_de_Vida) e de escudo.
-3. THE Categoria_de_Build Tiro SHALL incluir pelo menos um tipo de tiro diferente do tiro base.
+3. THE Categoria_de_Build Tiro SHALL incluir pelo menos: tiro múltiplo comum (2 projéteis por disparo), tiro múltiplo épico (5 projéteis), metralhadora (rara: intervalo entre tiros menor, dano menor, teto de dano menor, superaquecimento de 1,5 s) e esfera (rara: projétil de dano alto que explode numa área pequena, superaquecimento de 2 s).
 4. THE Categoria_de_Build Aceleração SHALL incluir pelo menos uma movimentação diferente da movimentação base.
 5. WHILE uma Melhoria_de_Partida de drone está ativa, THE Drone SHALL seguir a Nave e disparar contra Asteroides e Inimigos dentro do alcance, respeitando seu intervalo de recarga.
 6. THE Melhorias_de_Partida de escudo SHALL pertencer à subcategoria de escudo da Categoria_de_Build Ajuda.
@@ -349,7 +344,8 @@ A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite
 9. THE Jogo SHALL oferecer pelo menos dois adjetivos de Escudo: refletor, que devolve Projéteis inimigos atingidos, e de dano, que causa dano aos inimigos próximos no impacto.
 10. THE Melhorias_de_Partida de escudo SHALL incluir Recarga (tempo de recarga do Escudo) e Atributo (por exemplo, dano do Escudo de dano).
 11. WHEN o Jogador instala uma Modificação de subcategoria de Ajuda, THE Jogo SHALL passar a tratar essa subcategoria como Categoria_de_Build ativa da build e a oferecer as Melhorias_de_Atributo e de Recarga dela (por exemplo, número de drones e recarga do Escudo).
-12. WHERE uma Modificação altera outra ação da Nave (por exemplo, dano ao final do Impulso ou Escudo que causa dano ao redor), THE Jogo SHALL oferecer Melhorias_de_Atributo que melhorem o valor dessa Modificação sem trocá-la.
+12. WHERE uma Modificação altera outra ação da Nave (por exemplo, dano ao final do Impulso ou Escudo que causa dano ao redor), THE Jogo SHALL oferecer Melhorias_de_Atributo que melhorem o valor dessa Modificação sem trocá-la.
+13. THE Modificações de modo de tiro (metralhadora e esfera) SHALL ser exclusivas entre si: com uma instalada, a outra não é oferecida.
 
 ### Requirement 23: Recompensa de combate
 

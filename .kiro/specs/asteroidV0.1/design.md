@@ -53,7 +53,6 @@ graph TD
         BLD[Build: catalogo, computeStats, recompensa, loja da partida]
         EVT[Events]
         MOD[ShipModels]
-        PW[PowerUpSystem]
         CO[CollisionSystem]
         PH[Physics: stepShip com impulso]
         SC[Scoring e Currency]
@@ -71,7 +70,6 @@ graph TD
     BLD --> MOD
     SIM --> PH
     SIM --> CO
-    SIM --> PW
     SIM --> SC
     SM --> SH
     SH --> SS
@@ -145,6 +143,14 @@ function fireShip(ship: Ship, input: ShipInput, cfg: { ship: { radius; multiShot
 function stepProjectile(p: Projectile, cfg: { arena }, dt: number): Projectile | null
 ```
 
+Regras de `fireShip` (superaquecimento, 2.6 a 2.9; vale para todo tiro; só existe com `stats.heatCapacity > 0`, senão `heat` e `overheatTimer` não são tocados):
+- Com `overheatTimer > 0` no início do passo, o disparo é ignorado, `overheatTimer = max(0, overheatTimer - dt)` e, ao chegar a 0, `heat = 0`.
+- Ao disparar: `heat += heatPerShot`. Se `heat >= heatCapacity`, `overheatTimer = overheatTime` (com `overheatTime` 0, `heat` volta a 0 na hora) e a arma trava.
+- Passo sem disparo (sem comando ou em recarga): `heat = max(0, heat - heatDecay * dt)`.
+- Esfera (`projectileBlastDamage > 0`): o projétil sai com `blastDamage`, `blastRadius`, `piercingLeft = 0` e `bouncesLeft = 0`.
+- Valores do tiro base (modelo padrão): `heatPerShot` 1, `heatCapacity` 12, `heatDecay` 6, `overheatTime` 1.
+- Colisão da esfera (`resolveCollisions`): ao acertar asteroide, inimigo ou chefe, o projétil é removido e todo asteroide, inimigo e chefe cujo círculo toca o raio `blastRadius` em torno do ponto de impacto, inclusive o alvo atingido, perde `blastDamage` (pontos, explosão e fragmentos como em um tiro). O dano direto `damage` não se aplica e a nave nunca é afetada.
+
 Regras de `stepShip`:
 - Rotação: `angle += turn * angularSpeed * dt`, com `turn` em {-1, 0, 1} (1.1).
 - Propulsão: `v += (cos(angle), sin(angle)) * accel * dt` quando `thrust` é verdadeiro (1.2).
@@ -173,7 +179,7 @@ type GameEvent =
   | { type: 'runEnded' }
 ```
 
-`step` executa, em ordem: física das entidades, disparo da nave, comportamento de inimigos e chefe, colisões, divisão de asteroides, drops de power-up, expiração de power-ups e efeitos, verificação de fim de onda, de fim do nó (última onda concluída ou chefe derrotado) e de fim de partida. A passagem entre nós, as recompensas e as lojas ficam no `RunFlow`.
+`step` executa, em ordem: física das entidades, disparo da nave, comportamento de inimigos e chefe, colisões, divisão de asteroides, drops de moeda, verificação de fim de onda, de fim do nó (última onda concluída ou chefe derrotado) e de fim de partida. A passagem entre nós, as recompensas e as lojas ficam no `RunFlow`.
 
 ### CollisionSystem
 
@@ -185,10 +191,9 @@ function resolveCollisions(state: GameState, hits: Collision[], rng: Rng): { sta
 Resoluções:
 - Projétil da nave contra asteroide ou inimigo: aplica dano e remove o projétil (2.3).
 - Nave contra asteroide, inimigo ou projétil inimigo: subtrai dano dos Pontos_de_Vida e ativa invulnerabilidade de 1,5 s, exceto se já estiver invulnerável ou com escudo (4.2, 4.3).
-- Nave contra power-up: aplica o efeito e remove o item (9.2).
 
 Contrato implementado na tarefa 4.2 (`core/collision.js`):
-- `detectCollisions(state, cfg = GameConfig)` devolve `Collision[]` com indices: `projectileAsteroid`, `shipAsteroid` e `shipProjectile` (projetil inimigo). Distancia pelo caminho mais curto com wrap. Projetil com `owner` diferente de `enemy` (nave ou drone) acerta asteroides. Inimigos e power-ups entram nas tarefas 6 e 8.
+- `detectCollisions(state, cfg = GameConfig)` devolve `Collision[]` com indices: `projectileAsteroid`, `shipAsteroid` e `shipProjectile` (projetil inimigo). Distancia pelo caminho mais curto com wrap. Projetil com `owner` diferente de `enemy` (nave ou drone) acerta asteroides. Inimigos entraram na tarefa 6.
 - `resolveCollisions(state, hits, rng, cfg = GameConfig)` devolve `{ state, events }` com `explosion`, `shipDamaged` e `runEnded`. Com `phase === 'ended'` nada muda.
 - `GameState` minimo: `{ ship, asteroids, enemies, boss, drones, projectiles, score, phase, nextId }` (`boss` e `Boss | null`; ausente vale null).
 - Inimigos e chefe (tarefa 6): `detectCollisions` tambem devolve `projectileEnemy`, `projectileBoss`, `shipEnemy` e `shipBoss`. Projetil da nave contra inimigo ou chefe segue a mesma regra dos asteroides (dano, atravessar, rebater). Ao zerar o hp: soma `pointsFor(kind ou profile)` e emite `explosion` com `source` `enemy` ou `boss`; o chefe emite tambem `bossDefeated`. Contato da nave: `collision.enemyContactDamage` (inimigo) ou `contactDamage` do perfil (chefe), sem destruir o alvo. O dano do projetil inimigo e o `damage` do proprio projetil (inimigo: `enemyProjectileDamage`; chefe: `projectileDamage` do perfil). `nextId` fornece ids aos fragmentos (`splitAsteroid` devolve fragmentos sem `id`).
@@ -238,7 +243,7 @@ O Chefe alterna dois padrões: rajada em leque e anel de projéteis (8.2). Há d
 type BuildCategory = 'shot' | 'acceleration' | 'dash' | 'help'
 type HelpSub = 'drones' | 'sustain' | 'shield'   // toda Ajuda é subcategoria e modificação (22.2)
 type UpgradeType = 'attribute' | 'adjective' | 'cooldown'
-type Rarity = 'common' | 'rare' | 'epic'
+type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 
 interface BuildUpgrade {
   id: string; name: string; description: string
@@ -250,6 +255,9 @@ interface BuildUpgrade {
   step?: number                 // variação do stat por nível (negativa para tempos)
   trait?: keyof ShipStats       // modificação: estatística de comportamento que passa de 0 para o valor inicial
   requires?: string             // id da modificação exigida (ex.: 'bounce' para rebatidas, 'shieldBlast' para dano do escudo, 'drones' para número de drones)
+  set?: Partial<ShipStats>      // modificação: valores que DEFINEM estatísticas (modo de tiro), aplicados antes dos step
+  limitDelta?: Partial<Record<keyof ShipStats, number>>   // soma ao max e ao min do modelo (negativo baixa o teto ou o piso)
+  exclusive?: string            // grupo de exclusão (ex.: 'shotMode'): só uma modificação do grupo instalada (22.13)
 }
 interface BuildEntry { id: string; level: number }
 
@@ -262,14 +270,19 @@ function addOrEvolve(build: BuildEntry[], id: string, catalog: BuildUpgrade[], m
 function removeUpgrade(build: BuildEntry[], id: string): BuildEntry[]
 ```
 
-- `computeStats` parte de `model.baseStats`, soma `level * step` de cada entrada e limita cada atributo a `model.limits` (6.11, 24.5).
+- `computeStats` aplica, nesta ordem: base de `model.baseStats` → `set` das Modificações → soma de `level * step` de cada entrada → teto (`max + limitDelta`) → piso (`min + limitDelta`), com `limitDelta` somado entre as Modificações instaladas (6.11, 24.5). Melhorias cuja `requires` não está instalada são ignoradas.
+- Modos de tiro (22.3, 22.13): `machineGun` e `sphere` são Modificações do grupo `exclusive: 'shotMode'`. `addOrEvolve` devolve a mesma build para uma Modificação cujo grupo já tem outra instalada. `isExclusiveBlocked(build, u, catalog)` (`core/build.js`) expõe a regra para a recompensa de combate e a loja da partida (tarefas 9.3 e 9.4), que devem filtrar candidatos com ela.
+  - `machineGun` (rara): `set` fireInterval 0,08, projectileDamage 0,6, heatCapacity 30, overheatTime 1,5; `limitDelta` projectileDamage −2 (teto 6 → 4) e fireInterval −0,04 (piso 0,1 → 0,06; no modelo `bulwark`, 0,14 → 0,10).
+  - `sphere` (rara): `set` fireInterval 0,7, heatCapacity 3, heatDecay 0,5 (com o resfriamento base de 6/s a arma nunca esquentaria), overheatTime 2 (o maior), projectileBlastDamage 4, projectileBlastRadius 50.
+  - `multiShot` (comum, atributo, +1: 2 projéteis) e `multiShotEpic` (épica, atributo, +4: 5 projéteis); `projectileCount` tem teto 5 em todos os modelos.
+- Raridades do catálogo: comum = shotDamage, fireRate, multiShot, speed, friction, dashDistance, dashCooldown, bounceCount, sustainHp, shieldRecharge; incomum = pierce, nimble, sustain, shieldBlastPower, droneCount; rara = bounce, drones, shield, shieldReflect, machineGun, sphere; épica = multiShotEpic, shieldBlast; lendária = nenhuma por enquanto.
 - Um adjetivo define o valor inicial de um comportamento. Exemplo: `bounce` leva `projectileBounces` de 0 a 1. A melhoria de atributo `bounceCount` (com `requires: 'bounce'`) soma rebatidas por nível (6.15). O mesmo vale para o impulso com dano no fim (`dashEndDamage`, `dashEndRadius`) e para o escudo que causa dano (`shieldBlast`). A modificação não muda, o valor dela sobe (22.12).
 - `isComplete` é verdadeiro se `level == maxLevel` ou se o atributo já está no limite do modelo (6.12).
 - `addOrEvolve` soma um nível a uma Melhoria_de_Atributo existente ou insere o item no nível 1. Para uma Modificação já instalada, devolve a build sem mudança. Só `applyEventOption` remove ou troca Modificações (6.5, 6.17).
 - `removeUpgrade` só é chamado por evento de remoção (20.5).
 - Catálogo inicial: pelo menos oito itens, com ao menos um em cada categoria (6.3), pelo menos um adjetivo de comportamento (6.8) e as subcategorias de Ajuda `drones`, `sustain` e `shield` (22.2, 22.6).
-- O catálogo fica em `GameConfig.upgrades.catalog` (20 itens). Uma Modificação soma `step` à estatística `trait` (o valor inicial do comportamento) com `maxLevel` 1; um atributo soma `level * step` à `stat`. `computeStats` ignora melhorias cuja `requires` não está instalada e só aplica piso e teto a estatísticas que existem em `model.limits` (atributos de modificação, como `droneCount` e `shieldRechargeTime`, não têm piso, para o 0 de "sem a modificação" valer). `removeUpgrade(build, id, catalog)` remove também as melhorias que exigiam a removida. O catálogo ainda não tem adjetivo de Impulso (`dashEndDamage`/`dashEndRadius` existem em `ShipStats`, mas nada os usa) e o adjetivo de Aceleração (`nimble`) só aumenta `angularSpeed`.
-- Escudo (subcategoria `shield` de Ajuda): ativado pelo impacto. Se `shieldRechargeTime > 0` e `shieldCooldown == 0`, o dano que atingiria a Nave é absorvido, `shieldCooldown = shieldRechargeTime` e os adjetivos agem: `shieldReflect` devolve o Projétil inimigo com a direção invertida, e `shieldBlastDamage` causa dano aos inimigos e asteroides dentro de `shieldBlastRadius`. Durante a recarga o dano é aplicado normalmente (22.6 a 22.10). Não confundir com o power-up temporário `shield`.
+- O catálogo fica em `GameConfig.upgrades.catalog` (23 itens). Uma Modificação soma `step` à estatística `trait` (o valor inicial do comportamento) com `maxLevel` 1; um atributo soma `level * step` à `stat`. `computeStats` ignora melhorias cuja `requires` não está instalada e só aplica piso e teto a estatísticas que existem em `model.limits` (atributos de modificação, como `droneCount` e `shieldRechargeTime`, não têm piso, para o 0 de "sem a modificação" valer). `removeUpgrade(build, id, catalog)` remove também as melhorias que exigiam a removida. O catálogo ainda não tem adjetivo de Impulso (`dashEndDamage`/`dashEndRadius` existem em `ShipStats`, mas nada os usa) e o adjetivo de Aceleração (`nimble`) só aumenta `angularSpeed`.
+- Escudo (subcategoria `shield` de Ajuda): ativado pelo impacto. Se `shieldRechargeTime > 0` e `shieldCooldown == 0`, o dano que atingiria a Nave é absorvido, `shieldCooldown = shieldRechargeTime` e os adjetivos agem: `shieldReflect` devolve o Projétil inimigo com a direção invertida, e `shieldBlastDamage` causa dano aos inimigos e asteroides dentro de `shieldBlastRadius`. Durante a recarga o dano é aplicado normalmente (22.6 a 22.10).
 - Drones (`core/drones.js`): entidade `Drone` com `syncDrones(drones, count, ship)` (mantém exatamente `droneCount`) e `stepDrones(drones, ship, targets, cfg, dt)`. Cada drone orbita a Nave (ponto de órbita distribuído em círculo, que gira com a Nave) e, com a recarga pronta, atira no alvo mais próximo dentro de `drones.range`, com projétil `owner: 'drone'`. Valores em `GameConfig.drones`. `stepCombat` chama os dois e guarda a lista em `GameState.drones` (ausente vale `[]`). O número de drones vem de `stats.droneCount`.
 
 ### Recompensa de combate
@@ -300,17 +313,6 @@ function applyEventOption(run: RunState, opt: EventOption, choice: { removeId?: 
 - O preço vem da Raridade (`priceByRarity`). Itens do estoque são distintos e liberados.
 - O custo de renovação é pago pelo Jogador e soma `rerollStep` por renovação anterior. O passo pode ser zero em `GameConfig`.
 - O catálogo de eventos é dado de configuração. Vazio, o nó de evento é passagem sem efeito (20.3, 20.4). Só os efeitos `remove` e `swapMod` mudam Modificações instaladas, e só em eventos (20.5, 6.17). A loja da partida (`rollStock`) não oferece Modificação já instalada (21.6).
-### PowerUpSystem
-
-```ts
-type PowerUpKind = 'shield' | 'rapidFire' | 'heal'
-function maybeDrop(at: Vec2, cfg: DropConfig, rng: Rng): PowerUp | null
-function applyPowerUp(ship: Ship, p: PowerUp, cfg: PowerUpConfig): Ship
-function tickPowerUps(state: GameState, dt: number): GameState   // expira itens na arena (10 s) e efeitos ativos
-```
-
-- `shield` e `rapidFire` são efeitos temporizados. `heal` é instantâneo e limitado aos Pontos_de_Vida máximos.
-- O tempo restante dos efeitos ativos vai para o HUD (9.3).
 
 ### MapGenerator
 
@@ -343,7 +345,7 @@ interface ShipModel {
 
 - Três modelos em `GameConfig` (24.1). O `standard` usa os valores neutros do jogo e é liberado por padrão. Os outros dois têm pelo menos um valor melhor e um pior que o `standard` (24.3).
 - `computeStats` e a criação da Nave usam sempre o modelo escolhido (24.2, 24.5).
-- `createShip(model, cfg = GameConfig, build = [])` (`core/models.js`) devolve a Nave completa: `stats = computeStats(...)`, `hp = maxHp = baseHp + stats.bonusHp`, recargas zeradas (`fireCooldown`, `dashTimer`, `dashCooldown`, `shieldCooldown`), `effects: []`, parada no centro da arena e apontando para cima. `getModel(id, cfg)` procura o modelo. Os modelos ficam em `GameConfig.models` (o primeiro é o `standard`): `standard` (grátis), `interceptor` (150: mais veloz e ágil; 2 de vida, dano máximo 4) e `bulwark` (250: 5 de vida e mais vida extra; mais lenta e de tiro mais vagaroso).
+- `createShip(model, cfg = GameConfig, build = [])` (`core/models.js`) devolve a Nave completa: `stats = computeStats(...)`, `hp = maxHp = baseHp + stats.bonusHp`, recargas zeradas (`fireCooldown`, `dashTimer`, `dashCooldown`, `shieldCooldown`), parada no centro da arena e apontando para cima. `getModel(id, cfg)` procura o modelo. Os modelos ficam em `GameConfig.models` (o primeiro é o `standard`): `standard` (grátis), `interceptor` (150: mais veloz e ágil; 2 de vida, dano máximo 4) e `bulwark` (250: 5 de vida e mais vida extra; mais lenta e de tiro mais vagaroso).
 
 ### RunFlow (corrida)
 
@@ -435,7 +437,7 @@ function parseSettings(text: string, defaults: GameSettings): GameSettings      
 ### Renderer, HUD e Áudio
 
 ```ts
-interface HudViewModel { score: number; hp: number; maxHp: number; wave: number; activeUpgrades: string[]; activeEffects: { kind: PowerUpKind; remaining: number }[]; boss?: { hp: number; maxHp: number } }
+interface HudViewModel { score: number; hp: number; maxHp: number; wave: number; activeUpgrades: string[]; boss?: { hp: number; maxHp: number } }
 function buildHud(state: GameState): HudViewModel
 function formatUpgradeOption(u: RunUpgrade): string
 function formatShopEntry(u: PermanentUpgrade, level: number): string
@@ -456,7 +458,7 @@ interface Ship {
   fireCooldown: number           // segundos restantes
   dashTimer: number; dashCooldown: number; dashDir: Vec2
   shieldCooldown: number         // segundos restantes; 0 = escudo pronto (se shieldRechargeTime > 0)
-  effects: ActiveEffect[]
+  heat: number; overheatTimer: number   // calor da arma e bloqueio restante (s); ausentes valem 0
   stats: ShipStats
 }
 
@@ -473,9 +475,14 @@ interface ShipStats {
   shieldReflect: number                      // 0 ou 1: adjetivo refletor
   shieldBlastDamage: number                  // 0 sem o adjetivo de dano; dano em área no impacto
   shieldBlastRadius: number
+  heatPerShot: number; heatCapacity: number  // calor por disparo e limite; heatCapacity 0 ou ausente = sem superaquecimento
+  heatDecay: number; overheatTime: number    // calor perdido por segundo sem disparar; bloqueio ao superaquecer (s)
+  projectileBlastDamage: number              // 0 sem o tiro de esfera; dano em área
+  projectileBlastRadius: number
 }
 
-interface Projectile { pos: Vec2; vel: Vec2; damage: number; traveled: number; range: number; piercingLeft: number; bouncesLeft: number; hitIds?: number[]; owner: 'ship' | 'enemy' | 'drone' }
+// Campos de calor ausentes valem 0. A esfera acrescenta blastDamage/blastRadius (ausentes = 0, tiro comum).
+interface Projectile { pos: Vec2; vel: Vec2; damage: number; traveled: number; range: number; piercingLeft: number; bouncesLeft: number; hitIds?: number[]; blastDamage?: number; blastRadius?: number; owner: 'ship' | 'enemy' | 'drone' }
 
 type AsteroidSize = 'large' | 'medium' | 'small'
 interface Asteroid { id: number; pos: Vec2; vel: Vec2; size: AsteroidSize; hp: number; radius: number }
@@ -484,8 +491,6 @@ interface Enemy { id: number; kind: 'hunter' | 'shooter'; pos: Vec2; vel: Vec2; 
 interface Boss { id: number; fireCooldown: number; profile: 'miniBoss' | 'boss'; pos: Vec2; vel: Vec2; hp: number; maxHp: number; pattern: 0 | 1; patternTimer: number }
 interface Drone { pos: Vec2; fireCooldown: number }
 
-interface PowerUp { kind: PowerUpKind; pos: Vec2; age: number }       // some em 10 s
-interface ActiveEffect { kind: PowerUpKind; remaining: number }
 
 interface RunState {
   seed: number
@@ -502,7 +507,7 @@ interface RunState {
   waveIndex: number; wavesTotal: number
   ship: Ship
   asteroids: Asteroid[]; enemies: Enemy[]; boss: Boss | null; drones: Drone[]
-  projectiles: Projectile[]; powerUps: PowerUp[]
+  projectiles: Projectile[]
   phase: 'playing' | 'waveCleared' | 'nodeCleared' | 'ended'
 }
 
@@ -664,23 +669,17 @@ Os critérios de wrap (1.5, 2.5, 3.5) usam a mesma função e viram uma propried
 
 **Validates: Requirements 5.4, 7.4, 8.1, 19.2**
 
-### Property 21: Drop de power-up
+### Property 21: Removida
 
-*For any* posição de destruição, probabilidade configurada `p` e valor sorteado `r`, um power-up deve ser gerado se e somente se `r < p`.
+Removida junto com o Requisito 9 (power-ups temporários).
 
-**Validates: Requirements 9.1**
+### Property 22: Removida
 
-### Property 22: Coleta de power-up
+Removida junto com o Requisito 9.
 
-*For any* nave e power-up coletado, o efeito do tipo correspondente deve ser aplicado à nave e o item deve ser removido da arena. Para cura, os Pontos_de_Vida resultantes não devem exceder o máximo.
+### Property 23: Removida
 
-**Validates: Requirements 9.2**
-
-### Property 23: Duração e expiração de power-ups
-
-*For any* efeito ativo, ao passar o tempo igual à sua duração o efeito deve ser removido e as estatísticas da nave devem voltar às de antes do efeito. *For any* power-up na arena, ao completar 10 s sem coleta o item deve ser removido.
-
-**Validates: Requirements 9.4, 9.5**
+Removida junto com o Requisito 9.
 
 ### Property 24: Moeda por nó e por drop
 
@@ -790,6 +789,18 @@ Os critérios de wrap (1.5, 2.5, 3.5) usam a mesma função e viram uma propried
 
 **Validates: Requirements 22.5**
 
+### Property 42: Superaquecimento
+
+*For any* nave e sequência de comandos de disparo, nenhum projétil é criado enquanto `overheatTimer > 0`; o calor nunca é negativo; ao atingir `heatCapacity` o timer passa a `overheatTime`; ao fim do bloqueio o calor é zero; sem disparar, o calor não aumenta.
+
+**Validates: Requirements 2.6, 2.7**
+
+### Property 43: Explosão da esfera
+
+*For any* esfera que acerta um alvo, todo asteroide, inimigo e chefe a até `blastRadius` do ponto de impacto perde `blastDamage`, a nave não é afetada e o projétil é removido. (Contrato: "a até `blastRadius`" significa que o círculo do alvo toca o círculo de raio `blastRadius` centrado no ponto de impacto, a mesma regra do escudo. O alvo atingido perde `blastDamage`, e não `damage`.)
+
+**Validates: Requirements 22.3**
+
 ## Error Handling
 
 | Situação | Tratamento |
@@ -831,7 +842,7 @@ A propriedade de testes baseados em propriedades é adequada aqui porque o núcl
 
 - Estados de tela: escolha de modelo, mapa, entrada em nó, fim de nó abre recompensa e volta ao mapa, pausa, continuar e sair para o menu (14.2, 14.4, 14.5), menu principal com três opções (14.1).
 - Chefe: ao morrer, o nó é concluído e a moeda adicional é concedida (8.4). O chefe final termina a partida com vitória. Dois padrões de ataque existem (8.2).
-- Catálogos: três tamanhos de asteroide (3.1), pelo menos dois tipos de inimigo (7.1), pelo menos oito melhorias de partida, com uma em cada categoria e subcategorias de Ajuda (6.3, 22.2), três tipos de power-up (9.6), três modelos de nave (24.1) e três níveis de dificuldade (19.1).
+- Catálogos: três tamanhos de asteroide (3.1), pelo menos dois tipos de inimigo (7.1), pelo menos oito melhorias de partida, com uma em cada categoria e subcategorias de Ajuda (6.3, 22.2), três modelos de nave (24.1) e três níveis de dificuldade (19.1).
 - Salvamento com armazenamento em memória: carregar no início (12.1), dados ausentes (12.2), gravar após compra na loja permanente com mock (11.5).
 - Áudio com mock: eventos de disparo, explosão e dano acionam o efeito sonoro correto (15.1 a 15.3).
 - HUD: o `ViewModel` gerado no mesmo quadro reflete mudanças de pontuação e vida (13.2, 13.3).
@@ -839,7 +850,7 @@ A propriedade de testes baseados em propriedades é adequada aqui porque o núcl
 ### Testes de integração e manuais
 
 - Navegador: o jogo abre com `npm run dev`, grava e lê `asteroid.progress` no `localStorage` e mantém o progresso após recarregar a página.
-- Verificação manual de interface: indicação visual de invulnerabilidade (4.5), exibição de onda e barra do chefe (5.6, 8.3), tempo restante de power-ups (9.3), controles de volume (15.4), música em repetição (15.5).
+- Verificação manual de interface: indicação visual de invulnerabilidade (4.5), exibição de onda e barra do chefe (5.6, 8.3), controles de volume (15.4), música em repetição (15.5).
 
 ### Desempenho
 

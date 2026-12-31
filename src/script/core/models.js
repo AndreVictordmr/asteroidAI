@@ -12,7 +12,7 @@ import { computeStats } from './build.js'
  * @typedef {import('./physics.js').Ship & {
  *   hp: number, maxHp: number, invulnerableFor: number, fireCooldown: number,
  *   dashTimer: number, dashCooldown: number, dashDir: import('./vec2.js').Vec2,
- *   shieldCooldown: number, effects: Array<{ kind: string, remaining: number }>
+ *   shieldCooldown: number, heat: number, overheatTimer: number
  * }} FullShip
  */
 
@@ -52,6 +52,7 @@ export function createShip(model, cfg = GameConfig, build = []) {
     dashCooldown: 0,
     dashDir: { x: 0, y: 0 },
     shieldCooldown: 0,
-    effects: [],
+    heat: 0,
+    overheatTimer: 0,
   }
 }

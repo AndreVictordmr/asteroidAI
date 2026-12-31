@@ -15,7 +15,7 @@ import { add, scale, wrap } from './vec2.js'
 /**
  * Um passo de combate (primeira versão do `Simulation.step` da tarefa 12.1).
  * Ordem: nave (giro, propulsão, Impulso), disparo, invulnerabilidade, projéteis,
- * asteroides, inimigos, chefe, colisões. Power-ups e fim de onda entram nas
+ * asteroides, inimigos, chefe, colisões. Drop de moeda e fim de onda entram nas
  * tarefas seguintes. Função pura: o estado entra e um novo estado sai.
  * @param {GameState} state
  * @param {ShipInput} input

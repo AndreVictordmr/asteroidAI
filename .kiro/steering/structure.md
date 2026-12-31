@@ -23,7 +23,6 @@ src/
       map.js             MapGenerator e nextNodes
       run.js             RunFlow: startRun, enterNode, completeNode
       events.js          eventos do mapa
-      powerups.js        maybeDrop, applyPowerUp, tickPowerUps
       scoring.js         pointsFor, nodeCoins, maybeCoinDrop, finishRun
       shop.js            loja permanente: purchase de melhorias e modelos
       progress.js        printProgress e parseProgress

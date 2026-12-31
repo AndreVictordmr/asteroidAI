@@ -18,19 +18,28 @@ const byId = (id) => CATALOG.find((u) => u.id === id)
  * Oraculo independente de `computeStats`: base + soma de nivel * step das melhorias com
  * requisito satisfeito, e depois piso e teto de `model.limits` so nas estatisticas que existem.
  */
+function limitDelta(build, key) {
+  return build.reduce((sum, e) => sum + (byId(e.id).limitDelta?.[key] ?? 0), 0)
+}
+
 function expectedStats(model, build) {
   const s = { ...model.baseStats }
-  for (const e of build) {
+  const ok = build.filter((e) => {
     const u = byId(e.id)
-    const key = u?.stat ?? u?.trait
-    if (!u || !key) continue
-    if (u.requires && !build.some((x) => x.id === u.requires)) continue
-    s[key] = (s[key] ?? 0) + e.level * (u.step ?? 0)
+    return u && !(u.requires && !build.some((x) => x.id === u.requires))
+  })
+  // Ordem: base, set, soma dos step, teto e piso com limitDelta.
+  for (const e of ok) Object.assign(s, byId(e.id).set)
+  for (const e of ok) {
+    const u = byId(e.id)
+    const key = u.stat ?? u.trait
+    if (key) s[key] = (s[key] ?? 0) + e.level * (u.step ?? 0)
   }
   for (const [k, lim] of Object.entries(model.limits)) {
     if (s[k] === undefined) continue
-    if (lim.max !== undefined) s[k] = Math.min(s[k], lim.max)
-    if (lim.min !== undefined) s[k] = Math.max(s[k], lim.min)
+    const d = limitDelta(ok, k)
+    if (lim.max !== undefined) s[k] = Math.min(s[k], lim.max + d)
+    if (lim.min !== undefined) s[k] = Math.max(s[k], lim.min + d)
   }
   return s
 }
@@ -76,8 +85,9 @@ describe('Propriedades: modelos de nave e build', () => {
         // 2) Teto e piso: nenhuma estatistica limitada sai de [min, max].
         for (const [key, lim] of Object.entries(model.limits)) {
           if (stats[key] === undefined) continue
-          if (lim.max !== undefined) expect(stats[key]).toBeLessThanOrEqual(lim.max)
-          if (lim.min !== undefined) expect(stats[key]).toBeGreaterThanOrEqual(lim.min)
+          const d = limitDelta(build.filter((e) => !byId(e.id).requires || build.some((x) => x.id === byId(e.id).requires)), key)
+          if (lim.max !== undefined) expect(stats[key]).toBeLessThanOrEqual(lim.max + d)
+          if (lim.min !== undefined) expect(stats[key]).toBeGreaterThanOrEqual(lim.min + d)
         }
 
         // 3) Aplicar a mesma melhoria de atributo k vezes soma min(k, maxLevel) * step (antes do limite).
@@ -126,7 +136,6 @@ describe('Propriedades: modelos de nave e build', () => {
         expect(fresh.stats).toEqual(computeStats(model, [], CATALOG))
         expect(fresh.stats).toEqual(model.baseStats)
         expect(fresh.hp).toBe(model.baseHp)
-        expect(fresh.effects).toEqual([])
         expect([fresh.fireCooldown, fresh.dashTimer, fresh.dashCooldown, fresh.shieldCooldown]).toEqual([0, 0, 0, 0])
         // Criar a nave da partida anterior nao mudou a build recebida, e a nova nao e a mesma nave.
         expect(JSON.stringify(previousBuild)).toBe(frozen)
@@ -180,10 +189,12 @@ describe('Propriedades: modelos de nave e build', () => {
 
         // Teto: a build qualquer nunca passa do limite do modelo.
         const stats = computeStats(model, build, CATALOG)
+        const active = build.filter((e) => !byId(e.id).requires || build.some((x) => x.id === byId(e.id).requires))
         for (const [key, lim] of Object.entries(model.limits)) {
           if (stats[key] === undefined) continue
-          if (lim.max !== undefined) expect(stats[key]).toBeLessThanOrEqual(lim.max)
-          if (lim.min !== undefined) expect(stats[key]).toBeGreaterThanOrEqual(lim.min)
+          const d = limitDelta(active, key)
+          if (lim.max !== undefined) expect(stats[key]).toBeLessThanOrEqual(lim.max + d)
+          if (lim.min !== undefined) expect(stats[key]).toBeGreaterThanOrEqual(lim.min + d)
         }
       }),
       { numRuns: 200 },

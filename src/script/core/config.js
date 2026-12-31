@@ -22,6 +22,12 @@
  * @property {number} [shieldRechargeTime] Recarga do escudo de impacto (s); 0 = sem escudo. Ausente vale 0.
  * @property {number} [shieldReflect] 0 ou 1: adjetivo refletor do escudo. Ausente vale 0.
  * @property {number} [shieldBlastDamage] Dano em área no impacto do escudo (0 sem o adjetivo). Ausente vale 0.
+ * @property {number} [heatPerShot] Calor somado por disparo (2.6, 2.8). Ausente vale 0.
+ * @property {number} [heatCapacity] Limite de calor; ao atingi-lo a arma superaquece. 0 ou ausente = sem superaquecimento.
+ * @property {number} [heatDecay] Calor perdido por segundo sem disparar. Ausente vale 0.
+ * @property {number} [overheatTime] Tempo (s) de bloqueio do disparo ao superaquecer. Ausente vale 0.
+ * @property {number} [projectileBlastDamage] Dano em area da esfera (0 sem o tiro de esfera). Ausente vale 0.
+ * @property {number} [projectileBlastRadius] Raio da explosao da esfera (px). Ausente vale 0.
  * @property {number} [shieldBlastRadius] Raio do dano em área do escudo (px). Ausente vale 0.
  */
 
@@ -36,12 +42,15 @@
  * @property {'shot' | 'acceleration' | 'dash' | 'help'} category
  * @property {'drones' | 'sustain' | 'shield'} [sub] Subcategoria de Ajuda (toda Ajuda tem uma).
  * @property {'attribute' | 'adjective' | 'cooldown'} type
- * @property {'common' | 'rare' | 'epic'} rarity
+ * @property {'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'} rarity Cinco raridades (6.9).
  * @property {'attribute' | 'modification'} group
  * @property {number} maxLevel
  * @property {keyof ShipStats} [stat] Atributo ou recarga afetado (Melhorias_de_Atributo).
  * @property {number} [step] Variação por nível (negativa para tempos).
  * @property {keyof ShipStats} [trait] Modificação: estatística de comportamento que sobe de 0 para `step`.
+ * @property {Partial<ShipStats>} [set] Modificacao: valores que DEFINEM (nao somam) estatisticas, aplicados antes dos `step`.
+ * @property {Partial<Record<keyof ShipStats, number>>} [limitDelta] Modificacao: soma o delta ao `max` e ao `min` do modelo para a estatistica (negativo baixa o teto, ou o piso).
+ * @property {string} [exclusive] Grupo de exclusao (ex.: `shotMode`): so uma Modificacao do grupo pode estar instalada (22.13).
  * @property {string} [requires] Id da Modificação exigida.
  */
 
@@ -150,6 +159,14 @@ const STANDARD_STATS = {
   dashCooldownTime: 2,
   dashEndDamage: 0,
   dashEndRadius: 0,
+  // Requisito 2.6 a 2.8: calor. 12 tiros seguidos (0,25 s cada) enchem a arma; ela esfria 6/s e trava 1 s.
+  heatPerShot: 1,
+  heatCapacity: 12,
+  heatDecay: 6,
+  overheatTime: 1,
+  // Tiro de esfera: 0 sem a modificacao.
+  projectileBlastDamage: 0,
+  projectileBlastRadius: 0,
   projectileBounces: 0,
   droneCount: 0,
   bonusHp: 0,
@@ -175,7 +192,7 @@ const STANDARD_LIMITS = {
   friction: { min: 0.2 },
   projectileDamage: { max: 6 },
   fireInterval: { min: 0.1 },
-  projectileCount: { max: 3 },
+  projectileCount: { max: 5 },
   piercing: { max: 3 },
   projectileSpeed: { max: 800 },
   projectileRange: { max: 700 },
@@ -196,7 +213,6 @@ const STANDARD_LIMITS = {
  * @property {Record<'large' | 'medium' | 'small', { radius: number, hp: number, speedMin: number, speedMax: number, splitCount: number }> & { splitAngle: { min: number, max: number }, splitImpulse: number }} asteroids
  * @property {Record<string, number>} score Pontos por tamanho de asteroide ou tipo de inimigo.
  * @property {{ projectileRadius: number, asteroidDamage: number, enemyProjectileDamage: number, enemyContactDamage: number }} collision
- * @property {{ lifetime: number }} powerUp
  * @property {{ hunter: HunterConfig, shooter: ShooterConfig }} enemies
  * @property {BossesConfig} bosses
  * @property {WavesConfig} waves
@@ -289,8 +305,6 @@ export const GameConfig = deepFreeze({
       { enemyKinds: ['hunter', 'shooter'], asteroidCount: 5, enemyCount: 4, speedFactor: 1.3, minWaves: 3, maxWaves: 5 },
     ],
   },
-  // Requisito 9.5: o power-up some após 10 s sem ser coletado.
-  powerUp: { lifetime: 10 },
   // Requisito 6.1: três opções por seleção de melhoria.
   upgrades: {
     optionCount: 3,
@@ -300,29 +314,33 @@ export const GameConfig = deepFreeze({
       // Tiro
       { id: 'shotDamage', name: 'Munição reforçada', description: 'Aumenta o dano do projétil.', category: 'shot', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 5, stat: 'projectileDamage', step: 1 },
       { id: 'fireRate', name: 'Gatilho rápido', description: 'Reduz o tempo entre tiros.', category: 'shot', type: 'cooldown', rarity: 'common', group: 'attribute', maxLevel: 5, stat: 'fireInterval', step: -0.03 },
-      { id: 'multiShot', name: 'Tiro múltiplo', description: 'Dispara um projétil a mais por vez.', category: 'shot', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 2, stat: 'projectileCount', step: 1 },
-      { id: 'pierce', name: 'Tiro perfurante', description: 'Os projéteis atravessam um alvo.', category: 'shot', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, trait: 'piercing', step: 1 },
+      { id: 'multiShot', name: 'Tiro múltiplo', description: 'Dispara um projétil a mais por vez.', category: 'shot', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 1, stat: 'projectileCount', step: 1 },
+      { id: 'multiShotEpic', name: 'Tiro múltiplo épico', description: 'Dispara 5 projéteis por vez em leque.', category: 'shot', type: 'attribute', rarity: 'epic', group: 'attribute', maxLevel: 1, stat: 'projectileCount', step: 4 },
+      // Modos de tiro (22.3, 22.13): exclusivos entre si. `set` define os valores do modo; `limitDelta` baixa o teto de dano e o piso do intervalo.
+      { id: 'machineGun', name: 'Metralhadora', description: 'Tiros muito rápidos e fracos; esquenta mais devagar, mas trava por 1,5 s.', category: 'shot', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, exclusive: 'shotMode', set: { fireInterval: 0.08, projectileDamage: 0.6, heatCapacity: 30, overheatTime: 1.5 }, limitDelta: { projectileDamage: -2, fireInterval: -0.04 } },
+      { id: 'sphere', name: 'Esfera', description: 'Projétil lento que explode numa área pequena; esquenta rápido (resfria devagar) e trava por 2 s.', category: 'shot', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, exclusive: 'shotMode', set: { fireInterval: 0.7, heatCapacity: 3, heatDecay: 0.5, overheatTime: 2, projectileBlastDamage: 4, projectileBlastRadius: 50 } },
+      { id: 'pierce', name: 'Tiro perfurante', description: 'Os projéteis atravessam um alvo.', category: 'shot', type: 'adjective', rarity: 'uncommon', group: 'modification', maxLevel: 1, trait: 'piercing', step: 1 },
       { id: 'bounce', name: 'Tiro rebatedor', description: 'Os projéteis rebatem uma vez ao acertar.', category: 'shot', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, trait: 'projectileBounces', step: 1 },
       { id: 'bounceCount', name: 'Rebatidas extras', description: 'Os projéteis rebatem mais uma vez.', category: 'shot', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 3, stat: 'projectileBounces', step: 1, requires: 'bounce' },
       // Aceleração
       { id: 'speed', name: 'Motores potentes', description: 'Aumenta a velocidade máxima da nave.', category: 'acceleration', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 4, stat: 'maxSpeed', step: 30 },
       { id: 'friction', name: 'Casco liso', description: 'Reduz o atrito da nave.', category: 'acceleration', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 3, stat: 'friction', step: -0.15 },
-      { id: 'nimble', name: 'Giro ágil', description: 'A nave gira mais rápido.', category: 'acceleration', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, trait: 'angularSpeed', step: 1.2 },
+      { id: 'nimble', name: 'Giro ágil', description: 'A nave gira mais rápido.', category: 'acceleration', type: 'adjective', rarity: 'uncommon', group: 'modification', maxLevel: 1, trait: 'angularSpeed', step: 1.2 },
       // Impulso
       { id: 'dashDistance', name: 'Impulso longo', description: 'Aumenta a distância do Impulso.', category: 'dash', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 4, stat: 'dashDistance', step: 30 },
       { id: 'dashCooldown', name: 'Impulso frequente', description: 'Reduz a recarga do Impulso.', category: 'dash', type: 'cooldown', rarity: 'common', group: 'attribute', maxLevel: 4, stat: 'dashCooldownTime', step: -0.3 },
       // Ajuda: drones
       { id: 'drones', name: 'Drone', description: 'Um drone segue a nave e atira nos alvos próximos.', category: 'help', sub: 'drones', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, trait: 'droneCount', step: 1 },
-      { id: 'droneCount', name: 'Drone extra', description: 'Mais um drone acompanha a nave.', category: 'help', sub: 'drones', type: 'attribute', rarity: 'rare', group: 'attribute', maxLevel: 2, stat: 'droneCount', step: 1, requires: 'drones' },
+      { id: 'droneCount', name: 'Drone extra', description: 'Mais um drone acompanha a nave.', category: 'help', sub: 'drones', type: 'attribute', rarity: 'uncommon', group: 'attribute', maxLevel: 2, stat: 'droneCount', step: 1, requires: 'drones' },
       // Ajuda: sustentação
-      { id: 'sustain', name: 'Casco reforçado', description: 'A nave começa com um ponto de vida a mais.', category: 'help', sub: 'sustain', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, trait: 'bonusHp', step: 1 },
+      { id: 'sustain', name: 'Casco reforçado', description: 'A nave começa com um ponto de vida a mais.', category: 'help', sub: 'sustain', type: 'adjective', rarity: 'uncommon', group: 'modification', maxLevel: 1, trait: 'bonusHp', step: 1 },
       { id: 'sustainHp', name: 'Blindagem extra', description: 'Mais um ponto de vida máximo.', category: 'help', sub: 'sustain', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 3, stat: 'bonusHp', step: 1, requires: 'sustain' },
       // Ajuda: escudo
-      { id: 'shield', name: 'Escudo de impacto', description: 'Absorve um impacto e recarrega depois.', category: 'help', sub: 'shield', type: 'adjective', rarity: 'epic', group: 'modification', maxLevel: 1, trait: 'shieldRechargeTime', step: 8 },
+      { id: 'shield', name: 'Escudo de impacto', description: 'Absorve um impacto e recarrega depois.', category: 'help', sub: 'shield', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, trait: 'shieldRechargeTime', step: 8 },
       { id: 'shieldRecharge', name: 'Recarga do escudo', description: 'O escudo recarrega mais rápido.', category: 'help', sub: 'shield', type: 'cooldown', rarity: 'common', group: 'attribute', maxLevel: 4, stat: 'shieldRechargeTime', step: -1, requires: 'shield' },
-      { id: 'shieldReflect', name: 'Escudo refletor', description: 'O escudo devolve o projétil inimigo atingido.', category: 'help', sub: 'shield', type: 'adjective', rarity: 'epic', group: 'modification', maxLevel: 1, trait: 'shieldReflect', step: 1, requires: 'shield' },
+      { id: 'shieldReflect', name: 'Escudo refletor', description: 'O escudo devolve o projétil inimigo atingido.', category: 'help', sub: 'shield', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, trait: 'shieldReflect', step: 1, requires: 'shield' },
       { id: 'shieldBlast', name: 'Escudo explosivo', description: 'O escudo causa dano aos alvos próximos no impacto.', category: 'help', sub: 'shield', type: 'adjective', rarity: 'epic', group: 'modification', maxLevel: 1, trait: 'shieldBlastDamage', step: 1, requires: 'shield' },
-      { id: 'shieldBlastPower', name: 'Explosão do escudo', description: 'Aumenta o dano do escudo explosivo.', category: 'help', sub: 'shield', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 3, stat: 'shieldBlastDamage', step: 1, requires: 'shieldBlast' },
+      { id: 'shieldBlastPower', name: 'Explosão do escudo', description: 'Aumenta o dano do escudo explosivo.', category: 'help', sub: 'shield', type: 'attribute', rarity: 'uncommon', group: 'attribute', maxLevel: 3, stat: 'shieldBlastDamage', step: 1, requires: 'shieldBlast' },
     ],
   },
   // Requisitos 24.1 a 24.3: o padrão é neutro e grátis; os outros dois têm benefício e problema.

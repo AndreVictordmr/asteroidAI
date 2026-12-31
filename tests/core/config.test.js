@@ -8,7 +8,7 @@ describe('GameConfig', () => {
 
   it('traz os valores fixados pelos requisitos', () => {
     expect(GameConfig.ship.invulnerableDuration).toBe(1.5) // 4.3
-    expect(GameConfig.powerUp.lifetime).toBe(10) // 9.5
+    expect(GameConfig).not.toHaveProperty('powerUp') // Requisito 9 removido
     expect(GameConfig.waves.difficulties).toHaveLength(3) // 19.1
     expect(Math.max(...GameConfig.waves.difficulties.map((d) => d.maxWaves))).toBeLessThanOrEqual(5) // 5.4
     expect(GameConfig.bosses.miniBoss.hp).toBeLessThan(GameConfig.bosses.boss.hp) // 8.1
