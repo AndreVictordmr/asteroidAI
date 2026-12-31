@@ -179,7 +179,7 @@ type GameEvent =
   | { type: 'runEnded' }
 ```
 
-`step` executa, em ordem: física das entidades, disparo da nave, comportamento de inimigos e chefe, colisões, divisão de asteroides, drops de moeda, verificação de fim de onda, de fim do nó (última onda concluída ou chefe derrotado) e de fim de partida. A passagem entre nós, as recompensas e as lojas ficam no `RunFlow`.
+`step` executa, em ordem: física das entidades, disparo da nave, comportamento de inimigos e chefe, colisões, divisão de asteroides, drops de moeda, verificação de fim de onda, de fim do nó (última onda concluída ou chefe derrotado) e de fim de partida. A passagem entre nós, as recompensas e as lojas ficam no `RunFlow`. Implementação (12.1): `step` chama `stepCombat` e, em um `RunState` com `map`, controla a fase: `playing` vazio vira `waveCleared` (espera `waves.clearDelay` e gera a próxima onda com `waveTimer`) ou `nodeCleared` (última onda, mini chefe ou chefe). `nodeCleared` e `ended` congelam o estado. Drop de moeda fica para a 10.1.
 
 ### CollisionSystem
 
@@ -257,7 +257,7 @@ interface BuildUpgrade {
   requires?: string             // id da modificação exigida (ex.: 'bounce' para rebatidas, 'shieldBlast' para dano do escudo, 'drones' para número de drones)
   set?: Partial<ShipStats>      // modificação: valores que DEFINEM estatísticas (modo de tiro), aplicados antes dos step
   limitDelta?: Partial<Record<keyof ShipStats, number>>   // soma ao max e ao min do modelo (negativo baixa o teto ou o piso)
-  exclusive?: string            // grupo de exclusão (ex.: 'shotMode'): só uma modificação do grupo instalada (22.13)
+  exclusive?: string            // grupo de exclusão (ex.: 'shot' e 'help' são os slots de Tiro e Ajuda): só uma modificação do grupo instalada (22.13)
 }
 interface BuildEntry { id: string; level: number }
 
@@ -271,19 +271,20 @@ function removeUpgrade(build: BuildEntry[], id: string): BuildEntry[]
 ```
 
 - `computeStats` aplica, nesta ordem: base de `model.baseStats` → `set` das Modificações → soma de `level * step` de cada entrada → teto (`max + limitDelta`) → piso (`min + limitDelta`), com `limitDelta` somado entre as Modificações instaladas (6.11, 24.5). Melhorias cuja `requires` não está instalada são ignoradas.
-- Modos de tiro (22.3, 22.13): `machineGun` e `sphere` são Modificações do grupo `exclusive: 'shotMode'`. `addOrEvolve` devolve a mesma build para uma Modificação cujo grupo já tem outra instalada. `isExclusiveBlocked(build, u, catalog)` (`core/build.js`) expõe a regra para a recompensa de combate e a loja da partida (tarefas 9.3 e 9.4), que devem filtrar candidatos com ela.
+- Slots (22.13): Tiro 1, Ajuda 1, Impulso 1, Aceleração 2 (`Base nave.png`). As Modificações de um mesmo slot compartilham `exclusive` (`shot`: múltiplo, múltiplo épico, perfurante, rebatedor, metralhadora, esfera; `help`: drone, escudo, sustentação). `addOrEvolve` devolve a mesma build quando o slot já tem outra Modificação, e `isExclusiveBlocked(build, u, catalog)` (`core/build.js`) expõe a regra para recompensa de combate e loja da partida (tarefas 9.3 e 9.4), que devem filtrar candidatos com ela. Atributos não ocupam slot.
   - `machineGun` (rara): `set` fireInterval 0,08, projectileDamage 0,6, heatCapacity 30, overheatTime 1,5; `limitDelta` projectileDamage −2 (teto 6 → 4) e fireInterval −0,04 (piso 0,1 → 0,06; no modelo `bulwark`, 0,14 → 0,10).
   - `sphere` (rara): `set` fireInterval 0,7, heatCapacity 3, heatDecay 0,5 (com o resfriamento base de 6/s a arma nunca esquentaria), overheatTime 2 (o maior), projectileBlastDamage 4, projectileBlastRadius 50.
   - `multiShot` (comum, atributo, +1: 2 projéteis) e `multiShotEpic` (épica, atributo, +4: 5 projéteis); `projectileCount` tem teto 5 em todos os modelos.
-- Raridades do catálogo: comum = shotDamage, fireRate, multiShot, speed, friction, dashDistance, dashCooldown, bounceCount, sustainHp, shieldRecharge; incomum = pierce, nimble, sustain, shieldBlastPower, droneCount; rara = bounce, drones, shield, shieldReflect, machineGun, sphere; épica = multiShotEpic, shieldBlast; lendária = nenhuma por enquanto.
+- Raridades do catálogo: comum = shotDamage, fireRate, shotRange, speed, friction, dashDistance, dashCooldown, bounceCount, sustainHp, shieldRecharge; incomum = multiShot, pierce, nimble, sustain, shieldBlastPower, droneCount; rara = bounce, drones, shield, shieldReflect, machineGun, sphere; épica = multiShotEpic, shieldBlast; lendária = nenhuma por enquanto.
 - Um adjetivo define o valor inicial de um comportamento. Exemplo: `bounce` leva `projectileBounces` de 0 a 1. A melhoria de atributo `bounceCount` (com `requires: 'bounce'`) soma rebatidas por nível (6.15). O mesmo vale para o impulso com dano no fim (`dashEndDamage`, `dashEndRadius`) e para o escudo que causa dano (`shieldBlast`). A modificação não muda, o valor dela sobe (22.12).
 - `isComplete` é verdadeiro se `level == maxLevel` ou se o atributo já está no limite do modelo (6.12).
 - `addOrEvolve` soma um nível a uma Melhoria_de_Atributo existente ou insere o item no nível 1. Para uma Modificação já instalada, devolve a build sem mudança. Só `applyEventOption` remove ou troca Modificações (6.5, 6.17).
 - `removeUpgrade` só é chamado por evento de remoção (20.5).
 - Catálogo inicial: pelo menos oito itens, com ao menos um em cada categoria (6.3), pelo menos um adjetivo de comportamento (6.8) e as subcategorias de Ajuda `drones`, `sustain` e `shield` (22.2, 22.6).
-- O catálogo fica em `GameConfig.upgrades.catalog` (23 itens). Uma Modificação soma `step` à estatística `trait` (o valor inicial do comportamento) com `maxLevel` 1; um atributo soma `level * step` à `stat`. `computeStats` ignora melhorias cuja `requires` não está instalada e só aplica piso e teto a estatísticas que existem em `model.limits` (atributos de modificação, como `droneCount` e `shieldRechargeTime`, não têm piso, para o 0 de "sem a modificação" valer). `removeUpgrade(build, id, catalog)` remove também as melhorias que exigiam a removida. O catálogo ainda não tem adjetivo de Impulso (`dashEndDamage`/`dashEndRadius` existem em `ShipStats`, mas nada os usa) e o adjetivo de Aceleração (`nimble`) só aumenta `angularSpeed`.
+- O catálogo fica em `GameConfig.upgrades.catalog` (26 itens). Uma Modificação soma `step` à estatística `trait` (o valor inicial do comportamento) com `maxLevel` 1; um atributo soma `level * step` à `stat`. `computeStats` ignora melhorias cuja `requires` não está instalada e só aplica piso e teto a estatísticas que existem em `model.limits` (atributos de modificação, como `droneCount` e `shieldRechargeTime`, não têm piso, para o 0 de "sem a modificação" valer). `removeUpgrade(build, id, catalog)` remove também as melhorias que exigiam a removida. O catálogo ainda não tem adjetivo de Impulso (`dashEndDamage`/`dashEndRadius` existem em `ShipStats`, mas nada os usa) e o adjetivo de Aceleração (`nimble`) só aumenta `angularSpeed`.
 - Escudo (subcategoria `shield` de Ajuda): ativado pelo impacto. Se `shieldRechargeTime > 0` e `shieldCooldown == 0`, o dano que atingiria a Nave é absorvido, `shieldCooldown = shieldRechargeTime` e os adjetivos agem: `shieldReflect` devolve o Projétil inimigo com a direção invertida, e `shieldBlastDamage` causa dano aos inimigos e asteroides dentro de `shieldBlastRadius`. Durante a recarga o dano é aplicado normalmente (22.6 a 22.10).
 - Drones (`core/drones.js`): entidade `Drone` com `syncDrones(drones, count, ship)` (mantém exatamente `droneCount`) e `stepDrones(drones, ship, targets, cfg, dt)`. Cada drone orbita a Nave (ponto de órbita distribuído em círculo, que gira com a Nave) e, com a recarga pronta, atira no alvo mais próximo dentro de `drones.range`, com projétil `owner: 'drone'`. Valores em `GameConfig.drones`. `stepCombat` chama os dois e guarda a lista em `GameState.drones` (ausente vale `[]`). O número de drones vem de `stats.droneCount`.
+- Drone de proteção (22.15): Drone com kind: 'guard', phase (idle ou spin), 	imer, spinAngle e hitIds. syncGuards mantém stats.guardDroneCount e stepGuards faz o ciclo: em repouso orbita perto da nave; com a recarga pronta e algum alvo a guard.trigger px da nave, gira por guard.activeTime em raio guard.spinRadius; ao fim entra em recarga de guard.cooldown. detectCollisions emite guardHit (asteroide, inimigo ou chefe tocado, ainda fora de hitIds) e esolveCollisions causa guard.damage uma vez por alvo por giro. O drone de tiro agora tem intervalo longo (drones.fireInterval 1,6 s). Os dois tipos ficam em GameState.drones, ocupam o slot de Ajuda e se excluem com escudo e sustentação. Itens: guardDrone (rara) e guardDroneCount (incomum, requer guardDrone). Catálogo com 26 itens.
 
 ### Recompensa de combate
 
@@ -321,7 +322,7 @@ type NodeKind = 'combat' | 'event' | 'shop' | 'miniBoss' | 'boss'
 interface MapNode { id: number; layer: number; kind: NodeKind; difficulty?: 1 | 2 | 3; waves?: number; next: number[] }
 interface GameMap { nodes: MapNode[]; startId: number; bossId: number }
 
-function generateMap(cfg: MapConfig, rng: Rng): GameMap
+function generateMap(cfg: GameConfig, rng: Rng): GameMap   // usa cfg.map e cfg.waves (ondas por dificuldade)
 function nextNodes(map: GameMap, currentId: number): MapNode[]
 ```
 
@@ -330,6 +331,7 @@ function nextNodes(map: GameMap, currentId: number): MapNode[]
 - Nós de combate recebem `difficulty` e `waves` (1 a 5) dentro dos limites da `DifficultySpec`.
 - Ligações: cada nó liga a um ou dois nós da camada seguinte, e todo nó da camada seguinte recebe pelo menos uma entrada. Isso garante o caminho do início ao chefe (18.4).
 - O mapa depende só de `cfg` e do `rng` com semente (18.5).
+- Implementado (tarefas 9.1 a 9.5): o nó inicial é um combate de dificuldade 1 e precisa ser concluído como os outros. `enterNode` só aceita o nó inicial antes de qualquer conclusão e, depois, nós ligados ao nó concluído atual. Mini chefe e chefe têm `waves: 1`. Configuração em `GameConfig.map`, `rewards`, `shop`, `currency` e `events` (vazio). `nodeCoins` está em `core/scoring.js`. `buyFromStock` tira o item comprado do estoque e os que ficaram bloqueados (slot ocupado); item não aplicável devolve `notInStock`. `refreshShip(run)` (`core/run.js`) recria a nave com a build atual mantendo a vida; `enterNode`, `completeNode` e `applyEventOption` já o chamam. `swapMod` troca por outra Modificação liberada do mesmo slot, sorteada. `rollCombatReward`, `rollStock` e eventos usam `canGrant` (`core/build.js`), que repete o teste de `addOrEvolve` (requisito, slot, nível máximo e teto).
 
 ### ShipModels
 

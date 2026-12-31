@@ -43,7 +43,8 @@ import { scale, wrap, wrapDelta } from './vec2.js'
  *   | { type: 'shipAsteroid', asteroid: number }
  *   | { type: 'shipEnemy', enemy: number }
  *   | { type: 'shipBoss' }
- *   | { type: 'shipProjectile', projectile: number }} Collision
+ *   | { type: 'shipProjectile', projectile: number }
+ *   | { type: 'guardHit', drone: number, target: 'asteroid' | 'enemy' | 'boss', index: number }} Collision
  */
 
 /**
@@ -126,6 +127,22 @@ export function detectCollisions(state, cfg = GameConfig) {
   if (boss && overlaps(state.ship.pos, cfg.ship.radius, boss.pos, cfg.bosses[boss.profile].radius, arena)) {
     hits.push({ type: 'shipBoss' })
   }
+
+  // Drone de protecao girando: toca asteroide, inimigo e chefe ainda nao atingidos neste giro.
+  const gr = cfg.drones.guard.radius
+  ;(state.drones ?? []).forEach((d, i) => {
+    if (d.kind !== 'guard' || d.phase !== 'spin') return
+    const seen = d.hitIds ?? []
+    state.asteroids.forEach((a, j) => {
+      if (!seen.includes(a.id) && overlaps(d.pos, gr, a.pos, a.radius, arena)) hits.push({ type: 'guardHit', drone: i, target: 'asteroid', index: j })
+    })
+    state.enemies.forEach((e, j) => {
+      if (!seen.includes(e.id) && overlaps(d.pos, gr, e.pos, cfg.enemies[e.kind].radius, arena)) hits.push({ type: 'guardHit', drone: i, target: 'enemy', index: j })
+    })
+    if (boss && !seen.includes(boss.id) && overlaps(d.pos, gr, boss.pos, cfg.bosses[boss.profile].radius, arena)) {
+      hits.push({ type: 'guardHit', drone: i, target: 'boss', index: 0 })
+    }
+  })
 
   return hits
 }
@@ -240,6 +257,7 @@ export function resolveCollisions(state, hits, rng, cfg = GameConfig) {
   let boss = state.boss ?? null
   /** @type {Array<Projectile | null>} */
   const projectiles = [...state.projectiles]
+  const drones = [...(state.drones ?? [])]
   /** @type {Omit<Asteroid, 'id'>[]} */
   const fragments = []
   let cur = state
@@ -378,6 +396,27 @@ export function resolveCollisions(state, hits, rng, cfg = GameConfig) {
       const target = { id: boss.id, pos: boss.pos, radius: cfg.bosses[boss.profile].radius }
       damageBoss(p.damage)
       projectiles[hit.projectile] = afterHit(p, target, cfg)
+    } else if (hit.type === 'guardHit') {
+      const d = drones[hit.drone]
+      if (!d) continue
+      const g = cfg.drones.guard.damage
+      let id
+      if (hit.target === 'asteroid') {
+        const a = asteroids[hit.index]
+        if (!a) continue
+        id = a.id
+        damageAsteroid(hit.index, g)
+      } else if (hit.target === 'enemy') {
+        const e = enemies[hit.index]
+        if (!e) continue
+        id = e.id
+        damageEnemy(hit.index, g)
+      } else {
+        if (!boss) continue
+        id = boss.id
+        damageBoss(g)
+      }
+      drones[hit.drone] = { ...d, hitIds: [...(d.hitIds ?? []), id] }
     } else if (hit.type === 'shipAsteroid') {
       if (!asteroids[hit.asteroid]) continue
       impact(cfg.collision.asteroidDamage)
@@ -406,6 +445,7 @@ export function resolveCollisions(state, hits, rng, cfg = GameConfig) {
       enemies: enemies.filter((e) => e !== null),
       boss,
       projectiles: projectiles.filter((p) => p !== null),
+      drones,
       nextId,
     },
     events,

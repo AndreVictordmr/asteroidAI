@@ -345,7 +345,11 @@ Removido a pedido do autor. As melhorias ficam todas na build (Requisitos 6, 22 
 10. THE Melhorias_de_Partida de escudo SHALL incluir Recarga (tempo de recarga do Escudo) e Atributo (por exemplo, dano do Escudo de dano).
 11. WHEN o Jogador instala uma Modificação de subcategoria de Ajuda, THE Jogo SHALL passar a tratar essa subcategoria como Categoria_de_Build ativa da build e a oferecer as Melhorias_de_Atributo e de Recarga dela (por exemplo, número de drones e recarga do Escudo).
 12. WHERE uma Modificação altera outra ação da Nave (por exemplo, dano ao final do Impulso ou Escudo que causa dano ao redor), THE Jogo SHALL oferecer Melhorias_de_Atributo que melhorem o valor dessa Modificação sem trocá-la.
-13. THE Modificações de modo de tiro (metralhadora e esfera) SHALL ser exclusivas entre si: com uma instalada, a outra não é oferecida.
+13. THE Nave SHALL ter slots de Modificação por Categoria_de_Build: Tiro 1, Ajuda 1, Impulso 1 e Aceleração 2. Cada slot guarda uma Modificação, e uma Modificação do mesmo slot ocupado não é oferecida (recompensa e loja; só o evento de troca muda o slot). No slot de Tiro entram tiro múltiplo, múltiplo épico, perfurante, rebatedor, metralhadora e esfera. No slot de Ajuda entram drone, escudo e sustentação, de modo que drone e escudo nunca coexistem.
+14. THE Categoria_de_Build Tiro SHALL ter o Alcance do projétil como Melhoria_de_Atributo. A metralhadora SHALL ter alcance base menor que o do tiro comum, e o alcance SHALL renovar a cada rebatida.
+15. THE Drone SHALL ter dois modos: de proteção (gira ao redor da Nave dando dano por contato aos alvos próximos e entra em recarga) e de tiro (orbita a Nave, atira de modo independente e entra em recarga entre os tiros, com intervalo longo).
+16. THE Escudo SHALL ter os adjetivos de dano (dano ao ser atingido), refletor e dimensão (a Nave pisca ao ser atingida e não leva dano, com recarga longa). Esboço do autor marcado "não definitivo".
+17. THE Impulso SHALL ter as Modificações de dano (causa dano) e de desaparecer (invulnerável durante o Impulso). Esboço do autor marcado "não definitivo".
 
 ### Requirement 23: Recompensa de combate
 

@@ -75,18 +75,18 @@ Fazer nesta ordem e só passar à próxima quando a anterior estiver fechada. De
 
 - [x] 8. Power-ups temporários: removida a pedido do autor (Requisito 9 removido)
 
-- [ ] 9. Mapa, corrida, recompensas, eventos e loja da partida
-  - [ ] 9.1 Implementar `generateMap` e `nextNodes` (camadas em losango, camadas fixas de loja e mini chefe)
+- [x] 9. Mapa, corrida, recompensas, eventos e loja da partida
+  - [x] 9.1 Implementar `generateMap` e `nextNodes` (camadas em losango, camadas fixas de loja e mini chefe)
     - _Requisitos: 18.1 a 18.6_
-  - [ ] 9.2 Implementar `RunFlow`: `startRun`, `enterNode`, `completeNode`
+  - [x] 9.2 Implementar `RunFlow`: `startRun`, `enterNode`, `completeNode`
     - _Requisitos: 5.2, 5.3, 8.4, 18.2_
-  - [ ] 9.3 Implementar `rollCombatReward`
+  - [x] 9.3 Implementar `rollCombatReward`
     - _Requisitos: 23.1 a 23.6_
-  - [ ] 9.4 Implementar `rollStock`, `buyFromStock`, `rerollCost` e `reroll`
+  - [x] 9.4 Implementar `rollStock`, `buyFromStock`, `rerollCost` e `reroll`
     - _Requisitos: 21.1 a 21.6_
-  - [ ] 9.5 Implementar `rollEvent` e `applyEventOption`, com catálogo de eventos em configuração (vazio é válido)
+  - [x] 9.5 Implementar `rollEvent` e `applyEventOption`, com catálogo de eventos em configuração (vazio é válido)
     - _Requisitos: 20.1 a 20.5_
-  - [ ] 9.6 Testes de propriedade: Properties 15, 34, 35, 36, 37 e 38
+  - [x] 9.6 Testes de propriedade: Properties 15, 34, 35, 36, 37 e 38
     - _Requisitos: 6.5, 18.1 a 18.5, 20.1 a 20.5, 21.1 a 21.6, 23.1 a 23.6_
 
 - [ ] 10. Pontuação, moeda e loja permanente
@@ -102,7 +102,8 @@ Fazer nesta ordem e só passar à próxima quando a anterior estiver fechada. De
     - _Requisitos: 12.3, 12.4 a 12.8_
 
 - [ ] 12. Simulação e laço de jogo
-  - [ ] 12.1 Implementar `Simulation.step` na ordem definida no design, com impulso, drones e fim de nó, e emitir `GameEvent`
+  - [x] 12.1 Implementar `Simulation.step` na ordem definida no design, com impulso, drones e fim de nó, e emitir `GameEvent`
+    - Feito: step em core/simulation.js (combate, fim de onda com waves.clearDelay, fim de nó, eventos shot e dash). Drop de moeda (maybeCoinDrop) entra na tarefa 10.1.
     - _Requisitos: 2.1 a 4.4, 5.2, 5.3, 8.4, 17.1_
   - [ ] 12.2 Implementar `GameLoop` com passo fixo de 1/120 s, acumulador limitado e máquina de telas conforme o esquema docs/referencias/telas.png (ver 14.8), além de escolha de modelo, recompensa, evento, loja da partida, pausa, resumo e loja permanente
     - _Requisitos: 5.2, 5.3, 14.1 a 14.5, 16.2, 16.3, 18.2_

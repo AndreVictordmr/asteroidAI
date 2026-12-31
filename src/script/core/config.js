@@ -17,7 +17,8 @@
  * @property {number} [dashEndDamage] Dano ao fim do Impulso (0 sem a modificação). Ausente vale 0.
  * @property {number} [dashEndRadius] Raio do dano ao fim do Impulso. Ausente vale 0.
  * @property {number} [projectileBounces] Rebatidas de cada projétil (0 sem o adjetivo). Ausente vale 0.
- * @property {number} [droneCount] Quantidade de drones (0 sem a modificação). Ausente vale 0.
+ * @property {number} [droneCount] Quantidade de drones de tiro (0 sem a modificação). Ausente vale 0.
+ * @property {number} [guardDroneCount] Quantidade de drones de proteção (gira e dá dano por contato). Ausente vale 0.
  * @property {number} [bonusHp] Pontos de vida somados a `baseHp` do modelo (modificação de sustentação). Ausente vale 0.
  * @property {number} [shieldRechargeTime] Recarga do escudo de impacto (s); 0 = sem escudo. Ausente vale 0.
  * @property {number} [shieldReflect] 0 ou 1: adjetivo refletor do escudo. Ausente vale 0.
@@ -130,6 +131,7 @@
 
 /**
  * @typedef {Object} WavesConfig
+ * @property {number} clearDelay Segundos entre o fim de uma onda e o nascimento da proxima.
  * @property {number} minSpawnDistance Distancia minima entre a nave e qualquer entidade gerada (5.5).
  * @property {number} spawnAttempts Tentativas de sorteio da posicao antes do ponto de reserva.
  * @property {number} asteroidsPerWave Asteroides a mais por onda seguinte (fracao acumula).
@@ -169,6 +171,7 @@ const STANDARD_STATS = {
   projectileBlastRadius: 0,
   projectileBounces: 0,
   droneCount: 0,
+  guardDroneCount: 0,
   bonusHp: 0,
   shieldRechargeTime: 0,
   shieldReflect: 0,
@@ -200,11 +203,48 @@ const STANDARD_LIMITS = {
   dashCooldownTime: { min: 0.8 },
   projectileBounces: { max: 4 },
   droneCount: { max: 3 },
+  guardDroneCount: { max: 2 },
   bonusHp: { max: 4 },
   shieldReflect: { max: 1 },
   shieldBlastDamage: { max: 4 },
 }
 
+/**
+ * Mapa em camadas (18). `layerWidths` = nos por camada; primeira e ultima tem 1 no (inicio e chefe).
+ * `shopLayer` so tem lojas e `miniBossLayer` so tem mini chefes, para toda rota passar por eles (18.3).
+ * @typedef {Object} MapConfig
+ * @property {number[]} layerWidths
+ * @property {number} shopLayer
+ * @property {number} miniBossLayer
+ * @property {number} eventChance Chance (0 a 1) de um no comum ser evento em vez de combate.
+ * @property {number} extraLinkChance Chance de um no com uma so saida ganhar uma segunda.
+ * @property {Array<1 | 2 | 3>} difficultyByLayer Dificuldade dos nos de combate por camada.
+ */
+
+/**
+ * Recompensa de combate (23).
+ * @typedef {Object} RewardConfig
+ * @property {number} attributeWeight Chance (0 a 1) do grupo Melhoria_de_Atributo; o resto e Modificacao.
+ * @property {Array<Record<'common' | 'uncommon' | 'rare' | 'epic' | 'legendary', number>>} rarityWeights Peso por raridade; indice 0 = dificuldade 1 (23.6).
+ * @property {number[]} fallbackCoins Moeda quando nao ha melhoria a conceder; indice 0 = dificuldade 1.
+ * @property {1 | 2 | 3} miniBossDifficulty Dificuldade usada no sorteio da recompensa do mini chefe.
+ */
+
+/**
+ * Loja da partida (21).
+ * @typedef {Object} ShopConfig
+ * @property {number} size Itens do estoque (maximo 6, 21.5).
+ * @property {Record<'common' | 'uncommon' | 'rare' | 'epic' | 'legendary', number>} priceByRarity
+ * @property {number} rerollBase Custo da primeira renovacao.
+ * @property {number} rerollStep Acrescimo por renovacao anterior (pode ser 0).
+ */
+
+/**
+ * Efeito de opcao de evento (20).
+ * @typedef {{ kind: 'grant', category: string } | { kind: 'grantId', id: string } | { kind: 'remove' } | { kind: 'swapMod' } | { kind: 'coins', amount: number } | { kind: 'heal', amount: number }} EventEffect
+ * @typedef {{ label: string, effect: EventEffect }} EventOption
+ * @typedef {{ id: string, title: string, description: string, options: EventOption[] }} EventDef
+ */
 /**
  * @typedef {Object} GameConfig
  * @property {{ fixedStep: number, maxFrameTime: number }} time
@@ -219,6 +259,11 @@ const STANDARD_LIMITS = {
  * @property {{ optionCount: number, catalog: BuildUpgrade[] }} upgrades
  * @property {ShipModel[]} models O primeiro (`standard`) é o padrão.
  * @property {DronesConfig} drones
+ * @property {MapConfig} map
+ * @property {RewardConfig} rewards
+ * @property {ShopConfig} shop
+ * @property {{ nodeCoins: Record<string, number> }} currency Moeda por no concluido (10.2), por dificuldade (1 a 3), 'miniBoss' e 'boss'.
+ * @property {EventDef[]} events Catalogo de eventos (20.3). Vazio e valido.
  */
 
 /**
@@ -295,6 +340,7 @@ export const GameConfig = deepFreeze({
   },
   // Requisitos 5.4, 5.5, 19.1, 19.2: tres dificuldades, de 1 a 5 ondas por no.
   waves: {
+    clearDelay: 1.5,
     minSpawnDistance: 200,
     spawnAttempts: 20,
     asteroidsPerWave: 0.5,
@@ -333,6 +379,8 @@ export const GameConfig = deepFreeze({
       // Ajuda: drones
       { id: 'drones', name: 'Drone', description: 'Um drone segue a nave e atira nos alvos próximos.', category: 'help', sub: 'drones', type: 'adjective', rarity: 'rare', group: 'modification', exclusive: 'help', maxLevel: 1, trait: 'droneCount', step: 1 },
       { id: 'droneCount', name: 'Drone extra', description: 'Mais um drone acompanha a nave.', category: 'help', sub: 'drones', type: 'attribute', rarity: 'uncommon', group: 'attribute', maxLevel: 2, stat: 'droneCount', step: 1, requires: 'drones' },
+      { id: 'guardDrone', name: 'Drone de proteção', description: 'Um drone gira ao redor da nave dando dano a quem toca e depois recarrega.', category: 'help', sub: 'drones', type: 'adjective', rarity: 'rare', group: 'modification', exclusive: 'help', maxLevel: 1, trait: 'guardDroneCount', step: 1 },
+      { id: 'guardDroneCount', name: 'Proteção extra', description: 'Mais um drone de proteção.', category: 'help', sub: 'drones', type: 'attribute', rarity: 'uncommon', group: 'attribute', maxLevel: 1, stat: 'guardDroneCount', step: 1, requires: 'guardDrone' },
       // Ajuda: sustentação
       { id: 'sustain', name: 'Casco reforçado', description: 'A nave começa com um ponto de vida a mais.', category: 'help', sub: 'sustain', type: 'adjective', rarity: 'uncommon', group: 'modification', exclusive: 'help', maxLevel: 1, trait: 'bonusHp', step: 1 },
       { id: 'sustainHp', name: 'Blindagem extra', description: 'Mais um ponto de vida máximo.', category: 'help', sub: 'sustain', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 3, stat: 'bonusHp', step: 1, requires: 'sustain' },
@@ -379,11 +427,47 @@ export const GameConfig = deepFreeze({
     orbitRadius: 36,
     followRate: 8,
     range: 320,
-    fireInterval: 0.8,
+    fireInterval: 1.6,
     damage: 1,
     projectileSpeed: 480,
     projectileRange: 340,
+    // Drone de proteção: gira ao redor da nave por ctiveTime quando há alvo a 	rigger px,
+    // dá damage uma vez a cada alvo tocado e entra em recarga por cooldown.
+    guard: { spinRadius: 70, spinSpeed: 9, trigger: 110, activeTime: 1.5, cooldown: 4, damage: 1, radius: 12 },
   },
+  // Requisito 18: losango de 7 camadas. Camada 3 so loja, camada 5 so mini chefe, camada 6 o chefe.
+  map: {
+    layerWidths: [1, 2, 3, 2, 3, 2, 1],
+    shopLayer: 3,
+    miniBossLayer: 5,
+    eventChance: 0.3,
+    extraLinkChance: 0.35,
+    difficultyByLayer: [1, 1, 2, 2, 3, 3, 3],
+  },
+  // Requisito 23: recompensa de combate. Mais atributos que modificacoes; raridade alta cresce com a dificuldade.
+  rewards: {
+    attributeWeight: 0.7,
+    rarityWeights: [
+      { common: 70, uncommon: 25, rare: 5, epic: 0.5, legendary: 0.1 },
+      { common: 55, uncommon: 30, rare: 13, epic: 2, legendary: 0.3 },
+      { common: 35, uncommon: 35, rare: 22, epic: 7, legendary: 1 },
+    ],
+    fallbackCoins: [10, 15, 25],
+    miniBossDifficulty: 3,
+  },
+  // Requisito 21: loja da partida.
+  shop: {
+    size: 6,
+    priceByRarity: { common: 15, uncommon: 25, rare: 45, epic: 75, legendary: 120 },
+    rerollBase: 10,
+    rerollStep: 5,
+  },
+  // Requisitos 8.4, 10.2, 19.3: moeda por no concluido (cresce com a dificuldade).
+  currency: {
+    nodeCoins: { 1: 20, 2: 35, 3: 55, miniBoss: 80, boss: 150 },
+  },
+  // Requisito 20.3: catalogo de eventos. Vazio ate o autor definir; o no vira passagem (20.4).
+  events: [],
 })
 
 /**
