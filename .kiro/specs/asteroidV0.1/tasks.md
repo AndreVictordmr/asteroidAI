@@ -1,4 +1,4 @@
-﻿# Plano de Implementação: asteroidV0.1
+# Plano de Implementação: asteroidV0.1
 
 ## Visão geral
 

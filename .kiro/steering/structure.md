@@ -27,12 +27,13 @@ src/
       scoring.js         pointsFor, nodeCoins, maybeCoinDrop, finishRun
       shop.js            loja permanente: purchase de melhorias e modelos
       progress.js        printProgress e parseProgress
-      simulation.js      step
+      simulation.js      stepCombat (hoje) e step (tarefa 12.1)
     app/                 aplicação
       loop.js            GameLoop com passo fixo
       screens.js         máquina de estados das telas
       save.js            SaveSystem
       settings.js        configuração de jogo: detectInput, fitScale, parseSettings
+      preview.js         TEMPORÁRIO: sessão da prévia (nave, asteroides, reinício). Sai com as tarefas 6, 7, 9 e 12
     adapters/            bordas com o navegador
       input.js           teclado
       renderer.js        Canvas 2D, HUD
