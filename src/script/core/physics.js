@@ -1,4 +1,5 @@
 import { add, scale, length, wrap } from './vec2.js'
+import { GameConfig } from './config.js'
 
 /**
  * @typedef {import('./vec2.js').Vec2} Vec2
@@ -26,6 +27,8 @@ import { add, scale, length, wrap } from './vec2.js'
  * @property {number} [dashTimer] Tempo restante do surto (s). Ausente vale 0.
  * @property {number} [dashCooldown] Recarga restante do Impulso (s). Ausente vale 0.
  * @property {Vec2} [dashDir] Direção do surto em andamento.
+ * @property {number[]} [dashHitIds] Ids dos alvos já atingidos pelo Impulso com dano neste surto (um dano por alvo). Zerado a cada novo surto.
+ * @property {number} [invulnerableFor] Invulnerabilidade restante (s). O Impulso fantasma a preenche ao iniciar o surto.
  * @property {number} [heat] Calor da arma. Ausente vale 0.
  * @property {number} [overheatTimer] Tempo restante do bloqueio por superaquecimento (s). Ausente vale 0.
  */
@@ -34,6 +37,7 @@ import { add, scale, length, wrap } from './vec2.js'
  * Configuração de `stepShip`: só a arena (o `GameConfig` inteiro também serve).
  * @typedef {Object} ShipConfig
  * @property {{ width: number, height: number }} arena
+ * @property {{ ghostCooldownBonus: number }} [dash] Opcional: sem ele vale GameConfig.dash.
  */
 
 const TWO_PI = Math.PI * 2
@@ -62,12 +66,20 @@ export function stepShip(ship, input, cfg, dt) {
   let dashTimer = ship.dashTimer ?? 0
   let dashCooldown = ship.dashCooldown ?? 0
   let dashDir = ship.dashDir ?? { x: 0, y: 0 }
+  let dashStarted = false
+  let invulnerableFor = ship.invulnerableFor
 
   // 17.1 e 17.3: só inicia fora de surto e com a recarga zerada; senão o comando é ignorado.
   if (input.dash && dashTimer <= 0 && dashCooldown <= 0 && dashDistance > 0 && dashDuration > 0) {
     dashTimer = dashDuration
     dashCooldown = stats.dashCooldownTime ?? 0
     dashDir = { x: Math.cos(angle), y: Math.sin(angle) }
+    dashStarted = true
+    // Impulso que desaparece (22.17): invulnerável durante o surto e recarga maior.
+    if ((stats.dashGhost ?? 0) > 0) {
+      dashCooldown += (cfg.dash ?? GameConfig.dash).ghostCooldownBonus
+      invulnerableFor = Math.max(invulnerableFor ?? 0, dashDuration)
+    }
   }
   // A recarga diminui a cada passo, em surto ou não, sem ficar negativa.
   dashCooldown = Math.max(0, dashCooldown - dt)
@@ -107,7 +119,9 @@ export function stepShip(ship, input, cfg, dt) {
   // 1.5: posição com wrap, velocidade preservada.
   const pos = wrap(add(ship.pos, scale(moveVel, moveTime)), cfg.arena)
 
-  return { ...ship, angle, vel, pos, dashTimer, dashCooldown, dashDir }
+  // Só mexe nos campos do Impulso com dano/fantasma quando um surto começa neste passo.
+  const started = dashStarted ? { dashHitIds: [], ...(invulnerableFor !== ship.invulnerableFor ? { invulnerableFor } : {}) } : {}
+  return { ...ship, angle, vel, pos, dashTimer, dashCooldown, dashDir, ...started }
 }
 
 /**

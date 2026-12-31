@@ -29,6 +29,9 @@
  * @property {number} [overheatTime] Tempo (s) de bloqueio do disparo ao superaquecer. Ausente vale 0.
  * @property {number} [projectileBlastDamage] Dano em area da esfera (0 sem o tiro de esfera). Ausente vale 0.
  * @property {number} [projectileBlastRadius] Raio da explosao da esfera (px). Ausente vale 0.
+ * @property {number} [dashContactDamage] Dano do Impulso a cada alvo tocado durante o surto (0 sem a modificação). Ausente vale 0.
+ * @property {number} [dashGhost] 0 ou 1: Impulso que desaparece (nave invulnerável durante o surto, recarga maior). Ausente vale 0.
+ * @property {number} [shieldPhaseTime] Escudo de dimensão: segundos sem dano ao absorver um impacto (0 sem a modificação). Ausente vale 0.
  * @property {number} [shieldBlastRadius] Raio do dano em área do escudo (px). Ausente vale 0.
  */
 
@@ -161,6 +164,9 @@ const STANDARD_STATS = {
   dashCooldownTime: 2,
   dashEndDamage: 0,
   dashEndRadius: 0,
+  // Impulso com dano (contato durante o surto) e Impulso que desaparece: 0 sem a modificação.
+  dashContactDamage: 0,
+  dashGhost: 0,
   // Requisito 2.6 a 2.8: calor. 12 tiros seguidos (0,25 s cada) enchem a arma; ela esfria 6/s e trava 1 s.
   heatPerShot: 1,
   heatCapacity: 12,
@@ -176,6 +182,8 @@ const STANDARD_STATS = {
   shieldRechargeTime: 0,
   shieldReflect: 0,
   shieldBlastDamage: 0,
+  // Escudo de dimensão: segundos sem dano após absorver o impacto (0 sem a modificação).
+  shieldPhaseTime: 0,
   // Raio usado só quando `shieldBlastDamage` > 0.
   shieldBlastRadius: 120,
 }
@@ -207,6 +215,8 @@ const STANDARD_LIMITS = {
   bonusHp: { max: 4 },
   shieldReflect: { max: 1 },
   shieldBlastDamage: { max: 4 },
+  shieldPhaseTime: { max: 3 },
+  dashContactDamage: { max: 4 },
 }
 
 /**
@@ -271,6 +281,8 @@ const STANDARD_LIMITS = {
  * @property {{ nodeCoins: Record<string, number>, drops: Record<string, { chance: number, amount: number }> }} currency Moeda por no concluido (10.2), por dificuldade (1 a 3), 'miniBoss' e 'boss'; `drops` e a moeda solta ao destruir (10.1).
  * @property {{ priceByRarity: Record<'common' | 'uncommon' | 'rare' | 'epic' | 'legendary', number> }} permanentShop Preco das melhorias na loja permanente.
  * @property {{ defaultUnlockedUpgrades: string[], defaultUnlockedModels: string[] }} progress Liberado por padrao (11.6, 12.2).
+ * @property {{ phaseRechargeBonus: number }} shield Escudo de dimensão: segundos somados à recarga do escudo (22.16).
+ * @property {{ ghostCooldownBonus: number }} dash Impulso que desaparece: segundos somados à recarga do Impulso (22.17).
  * @property {Achievement[]} achievements Conquistas que colocam itens a venda na loja permanente.
  * @property {EventDef[]} events Catalogo de eventos (20.3). Vazio e valido.
  */
@@ -386,6 +398,9 @@ export const GameConfig = deepFreeze({
       // Impulso
       { id: 'dashDistance', name: 'Impulso longo', description: 'Aumenta a distância do Impulso.', category: 'dash', type: 'attribute', rarity: 'common', group: 'attribute', maxLevel: 4, stat: 'dashDistance', step: 30 },
       { id: 'dashCooldown', name: 'Impulso frequente', description: 'Reduz a recarga do Impulso.', category: 'dash', type: 'cooldown', rarity: 'common', group: 'attribute', maxLevel: 4, stat: 'dashCooldownTime', step: -0.3 },
+      { id: 'dashDamage', name: 'Impulso cortante', description: 'O Impulso causa dano a quem a nave atravessa, uma vez por alvo.', category: 'dash', type: 'adjective', rarity: 'uncommon', group: 'modification', exclusive: 'dash', maxLevel: 1, trait: 'dashContactDamage', step: 1 },
+      { id: 'dashDamagePower', name: 'Impulso afiado', description: 'Aumenta o dano do Impulso cortante.', category: 'dash', type: 'attribute', rarity: 'uncommon', group: 'attribute', maxLevel: 3, stat: 'dashContactDamage', step: 1, requires: 'dashDamage' },
+      { id: 'dashGhost', name: 'Impulso fantasma', description: 'A nave desaparece durante o Impulso e não leva dano; a recarga do Impulso é maior.', category: 'dash', type: 'adjective', rarity: 'rare', group: 'modification', exclusive: 'dash', maxLevel: 1, trait: 'dashGhost', step: 1 },
       // Ajuda: drones
       { id: 'drones', name: 'Drone', description: 'Um drone segue a nave e atira nos alvos próximos.', category: 'help', sub: 'drones', type: 'adjective', rarity: 'rare', group: 'modification', exclusive: 'help', maxLevel: 1, trait: 'droneCount', step: 1 },
       { id: 'droneCount', name: 'Drone extra', description: 'Mais um drone acompanha a nave.', category: 'help', sub: 'drones', type: 'attribute', rarity: 'uncommon', group: 'attribute', maxLevel: 2, stat: 'droneCount', step: 1, requires: 'drones' },
@@ -397,9 +412,11 @@ export const GameConfig = deepFreeze({
       // Ajuda: escudo
       { id: 'shield', name: 'Escudo de impacto', description: 'Absorve um impacto e recarrega depois.', category: 'help', sub: 'shield', type: 'adjective', rarity: 'rare', group: 'modification', exclusive: 'help', maxLevel: 1, trait: 'shieldRechargeTime', step: 8 },
       { id: 'shieldRecharge', name: 'Recarga do escudo', description: 'O escudo recarrega mais rápido.', category: 'help', sub: 'shield', type: 'cooldown', rarity: 'common', group: 'attribute', maxLevel: 4, stat: 'shieldRechargeTime', step: -1, requires: 'shield' },
-      { id: 'shieldReflect', name: 'Escudo refletor', description: 'O escudo devolve o projétil inimigo atingido.', category: 'help', sub: 'shield', type: 'adjective', rarity: 'rare', group: 'modification', maxLevel: 1, trait: 'shieldReflect', step: 1, requires: 'shield' },
-      { id: 'shieldBlast', name: 'Escudo explosivo', description: 'O escudo causa dano aos alvos próximos no impacto.', category: 'help', sub: 'shield', type: 'adjective', rarity: 'epic', group: 'modification', maxLevel: 1, trait: 'shieldBlastDamage', step: 1, requires: 'shield' },
+      { id: 'shieldReflect', name: 'Escudo refletor', description: 'O escudo devolve o projétil inimigo atingido.', category: 'help', sub: 'shield', type: 'adjective', rarity: 'rare', group: 'modification', exclusive: 'shieldMode', maxLevel: 1, trait: 'shieldReflect', step: 1, requires: 'shield' },
+      { id: 'shieldBlast', name: 'Escudo explosivo', description: 'O escudo causa dano aos alvos próximos no impacto.', category: 'help', sub: 'shield', type: 'adjective', rarity: 'epic', group: 'modification', exclusive: 'shieldMode', maxLevel: 1, trait: 'shieldBlastDamage', step: 1, requires: 'shield' },
       { id: 'shieldBlastPower', name: 'Explosão do escudo', description: 'Aumenta o dano do escudo explosivo.', category: 'help', sub: 'shield', type: 'attribute', rarity: 'uncommon', group: 'attribute', maxLevel: 3, stat: 'shieldBlastDamage', step: 1, requires: 'shieldBlast' },
+      { id: 'shieldPhase', name: 'Escudo de dimensão', description: 'Ao absorver um impacto, a nave pisca e não leva dano por alguns segundos; a recarga do escudo fica bem maior.', category: 'help', sub: 'shield', type: 'adjective', rarity: 'rare', group: 'modification', exclusive: 'shieldMode', maxLevel: 1, trait: 'shieldPhaseTime', step: 1.5, requires: 'shield' },
+      { id: 'shieldPhaseTime', name: 'Dimensão prolongada', description: 'A nave fica mais tempo sem levar dano após o impacto absorvido.', category: 'help', sub: 'shield', type: 'attribute', rarity: 'uncommon', group: 'attribute', maxLevel: 3, stat: 'shieldPhaseTime', step: 0.5, requires: 'shieldPhase' },
     ],
   },
   // Requisitos 24.1 a 24.3: o padrão é neutro e grátis; os outros dois têm benefício e problema.
@@ -432,6 +449,10 @@ export const GameConfig = deepFreeze({
       price: 250,
     },
   ],
+  // Requisito 22.16: o escudo de dimensão tem recarga mais longa que o escudo comum.
+  shield: { phaseRechargeBonus: 6 },
+  // Requisito 22.17: o Impulso que desaparece tem recarga mais longa.
+  dash: { ghostCooldownBonus: 1.5 },
   // Requisito 22.5: drones em órbita da nave.
   drones: {
     orbitRadius: 36,
@@ -497,15 +518,15 @@ export const GameConfig = deepFreeze({
   // passam a ser vendidos na loja permanente. Todo item fora do padrao deve aparecer aqui.
   achievements: [
     { id: 'firstFlight', name: 'Primeiro voo', description: 'Jogue uma partida.', stat: 'runsPlayed', atLeast: 1, unlocks: ['multiShot', 'shotRange'] },
-    { id: 'rockHunter', name: 'Caçador de rochas', description: 'Destrua 50 asteroides.', stat: 'asteroids', atLeast: 50, unlocks: ['pierce', 'nimble'] },
+    { id: 'rockHunter', name: 'Caçador de rochas', description: 'Destrua 50 asteroides.', stat: 'asteroids', atLeast: 50, unlocks: ['pierce', 'nimble', 'dashDamage', 'dashDamagePower'] },
     { id: 'skyCleaner', name: 'Limpa-céu', description: 'Destrua 300 asteroides.', stat: 'asteroids', atLeast: 300, unlocks: ['bounce', 'bounceCount'] },
     { id: 'firstBlood', name: 'Primeiro sangue', description: 'Destrua 20 inimigos.', stat: 'enemies', atLeast: 20, unlocks: ['shield', 'shieldRecharge'] },
-    { id: 'exterminator', name: 'Exterminador', description: 'Destrua 100 inimigos.', stat: 'enemies', atLeast: 100, unlocks: ['machineGun', 'shieldReflect'] },
+    { id: 'exterminator', name: 'Exterminador', description: 'Destrua 100 inimigos.', stat: 'enemies', atLeast: 100, unlocks: ['machineGun', 'shieldReflect', 'shieldPhase', 'shieldPhaseTime'] },
     { id: 'guardBreaker', name: 'Quebra-guarda', description: 'Derrote um mini chefe.', stat: 'miniBosses', atLeast: 1, unlocks: ['drones', 'droneCount'] },
     { id: 'guardian', name: 'Guardião', description: 'Derrote 3 mini chefes.', stat: 'miniBosses', atLeast: 3, unlocks: ['guardDrone', 'guardDroneCount'] },
     { id: 'bossSlayer', name: 'Derrubador de chefes', description: 'Derrote um chefe.', stat: 'bosses', atLeast: 1, unlocks: ['sphere', 'interceptor'] },
     { id: 'orbitDefender', name: 'Defensor da órbita', description: 'Vença 3 partidas.', stat: 'runsWon', atLeast: 3, unlocks: ['multiShotEpic', 'shieldBlast', 'shieldBlastPower'] },
-    { id: 'veteran', name: 'Veterano', description: 'Conclua 30 nós no total.', stat: 'nodesCompleted', atLeast: 30, unlocks: ['bulwark'] },
+    { id: 'veteran', name: 'Veterano', description: 'Conclua 30 nós no total.', stat: 'nodesCompleted', atLeast: 30, unlocks: ['bulwark', 'dashGhost'] },
   ],
   // Requisito 20.3: catalogo de eventos. Vazio ate o autor definir; o no vira passagem (20.4).
   events: [

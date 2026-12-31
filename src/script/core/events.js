@@ -115,10 +115,14 @@ function applyEffect(run, opt, choice, unlocked, catalog, rng) {
   }
 
   switch (fx.kind) {
-    case 'coins':
-      return { ...run, coins: Math.max(0, run.coins + fx.amount) }
-    case 'heal':
-      return { ...run, ship: { ...run.ship, hp: Math.min(run.ship.maxHp, run.ship.hp + fx.amount) } }
+    case 'coins': {
+      const coins = Math.max(0, run.coins + fx.amount)
+      return coins === run.coins ? run : { ...run, coins }
+    }
+    case 'heal': {
+      const hp = Math.min(run.ship.maxHp, run.ship.hp + fx.amount)
+      return hp === run.ship.hp ? run : { ...run, ship: { ...run.ship, hp } }
+    }
     case 'grantId': {
       const build = addOrEvolve(run.build, fx.id, catalog, model)
       return build === run.build ? run : refreshShip({ ...run, build })

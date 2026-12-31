@@ -14,15 +14,14 @@
  * @typedef {Object} View
  * @property {GameState} state
  * @property {import('../core/physics.js').ShipInput} input Para desenhar a chama da propulsão.
- * @property {{ name: string, wave: number, wavesTotal: number }} node Nó e onda atuais.
- * @property {{ model: string, selected: string, build: string, message: string }} [panel] Painel de teste da prévia.
+ * @property {import('../app/hud.js').HudData} hud Dados do HUD (vêm de uildHud).
  * @property {string[]} help Linhas de ajuda dos controles.
  */
 
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {import('../core/config.js').GameConfig} cfg
- * @returns {{ render: (view: View) => void, renderMenu: (menu: import('../app/menus.js').MenuView, selected: number) => void }}
+ * @returns {{ burst: (at: Vec2, source: 'asteroid' | 'enemy' | 'boss') => void, render: (view: View) => void, renderMenu: (menu: import('../app/menus.js').MenuView, selected: number) => void }}
  */
 export function createRenderer(canvas, cfg) {
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'))
@@ -56,6 +55,8 @@ export function createRenderer(canvas, cfg) {
     const r = cfg.ship.radius
     const inDash = (ship.dashTimer ?? 0) > 0
     const color = inDash ? '#6cf' : '#fff'
+    // Impulso fantasma: a nave some (fica translúcida) durante o surto.
+    ctx.globalAlpha = inDash && ship.stats.dashGhost ? 0.3 : 1
 
     eachWrapCopy(ship.pos, 3 * r, (x, y) => {
       ctx.save()
@@ -81,6 +82,7 @@ export function createRenderer(canvas, cfg) {
       ctx.stroke()
       ctx.restore()
     })
+    ctx.globalAlpha = 1
   }
 
   /** @param {GameState} state */
@@ -216,52 +218,34 @@ export function createRenderer(canvas, cfg) {
   }
 
   /** @param {View} view */
-  function drawHud({ state, node, help, panel }) {
-    const ship = state.ship
-    const speed = Math.hypot(ship.vel.x, ship.vel.y)
-    const dashTimer = ship.dashTimer ?? 0
-    const dashCooldown = ship.dashCooldown ?? 0
-    const fireCooldown = ship.fireCooldown ?? 0
-    const shieldTime = ship.stats.shieldRechargeTime ?? 0
-    const shieldCooldown = ship.shieldCooldown ?? 0
-    const heatCapacity = ship.stats.heatCapacity ?? 0
-    const heat = ship.heat ?? 0
-    const overheat = ship.overheatTimer ?? 0
-    const lines = [
-      ...help,
-      `vida ${ship.hp} / ${ship.maxHp}   pontos ${state.score}`,
-      `${node.name}   onda ${node.wave} / ${node.wavesTotal}   asteroides ${state.asteroids.length}   inimigos ${state.enemies.length}`,
-      `velocidade ${speed.toFixed(0)} / ${ship.stats.maxSpeed} px/s`,
-      `tiro: ${overheat > 0 ? 'SUPERAQUECIDO ' + overheat.toFixed(1) + ' s' : fireCooldown > 0 ? 'recarregando ' + fireCooldown.toFixed(2) + ' s' : 'pronto'}`,
-      `impulso: ${dashTimer > 0 ? 'em surto' : dashCooldown > 0 ? 'recarregando ' + dashCooldown.toFixed(2) + ' s' : 'pronto'}`,
-      ...(shieldTime > 0 ? [`escudo: ${shieldCooldown > 0 ? 'recarregando ' + shieldCooldown.toFixed(1) + ' s' : 'pronto'}`] : []),
-    ]
-    if (panel) {
-      lines.push(
-        `modelo: ${panel.model}`,
-        `melhoria selecionada: ${panel.selected}`,
-        `build: ${panel.build}`,
-        ...(panel.message ? [panel.message] : []),
-      )
+  function drawHud({ state, hud, help }) {
+    ctx.textAlign = 'left'
+    ctx.font = '14px monospace'
+    // Vida em quadradinhos, pontos, moedas e nó.
+    ctx.fillStyle = '#9ab'
+    ctx.fillText('VIDA', 12, 22)
+    for (let i = 0; i < hud.maxHp; i++) {
+      ctx.fillStyle = i < hud.hp ? '#f55' : '#422'
+      ctx.fillRect(56 + i * 16, 11, 12, 12)
     }
     ctx.fillStyle = '#9ab'
-    ctx.font = '13px monospace'
-    ctx.textAlign = 'left'
-    lines.forEach((t, i) => ctx.fillText(t, 10, 18 + i * 16))
+    ctx.fillText(`PONTOS ${hud.score}   MOEDAS ${hud.coins}`, 12, 42)
+    ctx.textAlign = 'right'
+    ctx.fillText(hud.node, width - 12, 22)
+    if (hud.wave) ctx.fillText(hud.wave, width - 12, 42)
 
-    // 2.9: barra de calor da arma no canto inferior esquerdo; vermelha ao superaquecer.
-    if (heatCapacity > 0) {
-      const bw = 160
-      const x0 = 10
-      const y0 = height - 24
-      ctx.fillStyle = '#333'
-      ctx.fillRect(x0, y0, bw, 10)
-      ctx.fillStyle = overheat > 0 ? '#f33' : '#fb3'
-      const frac = overheat > 0 ? overheat / (ship.stats.overheatTime || 1) : heat / heatCapacity
-      ctx.fillRect(x0, y0, bw * Math.min(1, Math.max(0, frac)), 10)
+    // Barras de Impulso, calor e escudo no canto inferior esquerdo.
+    ctx.textAlign = 'left'
+    ctx.font = '12px monospace'
+    hud.bars.forEach((b, i) => {
+      const y = height - 18 - (hud.bars.length - 1 - i) * 18
+      ctx.fillStyle = '#233'
+      ctx.fillRect(100, y - 9, 150, 10)
+      ctx.fillStyle = b.warning ? '#f33' : b.ready ? '#6df' : '#fb3'
+      ctx.fillRect(100, y - 9, 150 * Math.min(1, Math.max(0, b.fill)), 10)
       ctx.fillStyle = '#9ab'
-      ctx.fillText(overheat > 0 ? 'superaquecido' : 'calor', x0 + bw + 8, y0 + 9)
-    }
+      ctx.fillText(b.label, 12, y)
+    })
 
     // Aviso entre ondas: mostra a contagem para a próxima onda nascer.
     const timer = /** @type {{ waveTimer?: number }} */ (state).waveTimer ?? 0
@@ -273,27 +257,81 @@ export function createRenderer(canvas, cfg) {
       ctx.font = '18px monospace'
       ctx.fillText(`próxima onda em ${Math.ceil(timer)}`, width / 2, height / 2 + 20)
     }
-    if (state.phase === 'ended') {
-      ctx.fillStyle = '#f66'
-      ctx.font = '32px monospace'
+    if (help.length > 0) {
+      ctx.fillStyle = '#567'
+      ctx.font = '12px monospace'
       ctx.textAlign = 'center'
-      ctx.fillText('NAVE DESTRUÍDA', width / 2, height / 2)
-      ctx.font = '16px monospace'
-      ctx.fillText('aperte R para reiniciar', width / 2, height / 2 + 30)
+      help.forEach((t, i) => ctx.fillText(t, width / 2, height - 8 - i * 14))
     }
   }
-
   /** @param {GameState} state */
   function drawDrones(state) {
-    ctx.strokeStyle = '#6f9'
     ctx.lineWidth = 2
     for (const d of state.drones ?? []) {
+      if (d.kind === 'guard') {
+        const spinning = d.phase === 'spin'
+        const r = cfg.drones.guard.radius
+        if (spinning) {
+          // Órbita do giro e o drone aceso: dá dano a quem tocar.
+          ctx.strokeStyle = 'rgba(255, 150, 60, 0.25)'
+          ctx.lineWidth = 1
+          ctx.beginPath()
+          ctx.arc(state.ship.pos.x, state.ship.pos.y, cfg.drones.guard.spinRadius, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.lineWidth = 2
+        }
+        ctx.strokeStyle = spinning ? '#fa4' : (d.timer ?? 0) > 0 ? '#654' : '#da6'
+        ctx.beginPath()
+        ctx.moveTo(d.pos.x, d.pos.y - r)
+        ctx.lineTo(d.pos.x + r, d.pos.y)
+        ctx.lineTo(d.pos.x, d.pos.y + r)
+        ctx.lineTo(d.pos.x - r, d.pos.y)
+        ctx.closePath()
+        ctx.stroke()
+        continue
+      }
+      // Drone de tiro: quadrado; apagado enquanto recarrega.
+      ctx.strokeStyle = d.fireCooldown > 0 ? '#375' : '#6f9'
       ctx.beginPath()
       ctx.rect(d.pos.x - 4, d.pos.y - 4, 8, 8)
       ctx.stroke()
     }
   }
 
+  /** @type {Array<{ x: number, y: number, vx: number, vy: number, life: number, max: number, color: string }>} */
+  const particles = []
+  let lastDraw = 0
+
+  /** Explosão de partículas (só visual). @param {Vec2} at @param {'asteroid' | 'enemy' | 'boss'} source */
+  function burst(at, source) {
+    const n = source === 'boss' ? 60 : source === 'enemy' ? 22 : 14
+    const color = source === 'enemy' ? '#f84' : source === 'boss' ? '#f55' : '#ccd'
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2
+      const sp = 40 + Math.random() * (source === 'boss' ? 260 : 150)
+      particles.push({ x: at.x, y: at.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.5 + Math.random() * 0.4, max: 0.9, color })
+    }
+  }
+
+  function drawParticles() {
+    const now = performance.now()
+    const dt = lastDraw ? Math.min(0.05, (now - lastDraw) / 1000) : 0
+    lastDraw = now
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i]
+      p.life -= dt
+      if (p.life <= 0) {
+        particles.splice(i, 1)
+        continue
+      }
+      p.x += p.vx * dt
+      p.y += p.vy * dt
+      ctx.globalAlpha = Math.min(1, p.life / p.max)
+      ctx.fillStyle = p.color
+      ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3)
+    }
+    ctx.globalAlpha = 1
+  }
   /** Anel do escudo de impacto em volta da nave quando ele está pronto. @param {GameState} state */
   function drawShield(state) {
     const ship = state.ship
@@ -306,6 +344,7 @@ export function createRenderer(canvas, cfg) {
   }
 
   return {
+    burst,
     /** Telas que não são o combate: título, linhas e opções, com a selecionada destacada. */
     renderMenu(menu, selected) {
       ctx.fillStyle = '#05050f'
@@ -344,6 +383,7 @@ export function createRenderer(canvas, cfg) {
       drawDrones(view.state)
       drawShield(view.state)
       drawShip(view)
+      drawParticles()
       drawHud(view)
     },
   }

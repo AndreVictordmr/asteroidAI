@@ -10,7 +10,7 @@ const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', '
 
 /**
  * @param {Window} target Onde escutar os eventos de teclado.
- * @returns {{ read: () => import('../core/physics.js').ShipInput, onPress: (code: string, fn: () => void) => void }}
+ * @returns {{ read: () => import('../core/physics.js').ShipInput, onPress: (code: string, fn: () => void) => void, press: (code: string) => void }}
  */
 export function createKeyboardInput(target) {
   /** @type {Set<string>} */
@@ -41,6 +41,10 @@ export function createKeyboardInput(target) {
     /** Ação de uma tecla fora do comando da nave (ex.: reiniciar). */
     onPress(code, fn) {
       actions.set(code, fn)
+    },
+    /** Dispara a ação de uma tecla por outra entrada (controle, toque). */
+    press(code) {
+      actions.get(code)?.()
     },
   }
 }

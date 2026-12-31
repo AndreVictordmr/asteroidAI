@@ -45,7 +45,8 @@ import { scale, wrap, wrapDelta } from './vec2.js'
  *   | { type: 'shipEnemy', enemy: number }
  *   | { type: 'shipBoss' }
  *   | { type: 'shipProjectile', projectile: number }
- *   | { type: 'guardHit', drone: number, target: 'asteroid' | 'enemy' | 'boss', index: number }} Collision
+ *   | { type: 'guardHit', drone: number, target: 'asteroid' | 'enemy' | 'boss', index: number }
+ *   | { type: 'dashHit', target: 'asteroid' | 'enemy' | 'boss', index: number }} Collision
  */
 
 /**
@@ -144,6 +145,23 @@ export function detectCollisions(state, cfg = GameConfig) {
       hits.push({ type: 'guardHit', drone: i, target: 'boss', index: 0 })
     }
   })
+
+  // Impulso com dano (22.17): durante o surto, a nave fere asteroide, inimigo e chefe tocados,
+  // uma vez por alvo por surto (`ship.dashHitIds`).
+  const ship = state.ship
+  if ((ship.dashTimer ?? 0) > 0 && (ship.stats.dashContactDamage ?? 0) > 0) {
+    const seen = ship.dashHitIds ?? []
+    const sr = cfg.ship.radius
+    state.asteroids.forEach((a, j) => {
+      if (!seen.includes(a.id) && overlaps(ship.pos, sr, a.pos, a.radius, arena)) hits.push({ type: 'dashHit', target: 'asteroid', index: j })
+    })
+    state.enemies.forEach((e, j) => {
+      if (!seen.includes(e.id) && overlaps(ship.pos, sr, e.pos, cfg.enemies[e.kind].radius, arena)) hits.push({ type: 'dashHit', target: 'enemy', index: j })
+    })
+    if (boss && !seen.includes(boss.id) && overlaps(ship.pos, sr, boss.pos, cfg.bosses[boss.profile].radius, arena)) {
+      hits.push({ type: 'dashHit', target: 'boss', index: 0 })
+    }
+  }
 
   return hits
 }
@@ -316,12 +334,25 @@ export function resolveCollisions(state, hits, rng, cfg = GameConfig) {
     const ship = cur.ship
     if (ship.invulnerableFor > 0) return
     const stats = ship.stats
+    // Impulso fantasma (22.17): sem dano durante o surto.
+    if ((stats.dashGhost ?? 0) > 0 && (ship.dashTimer ?? 0) > 0) return
     const recharge = stats.shieldRechargeTime ?? 0
     if (recharge <= 0 || (ship.shieldCooldown ?? 0) > 0) {
       cur = applyShipImpact(cur, damage, cfg, events)
       return
     }
-    cur = { ...cur, ship: { ...ship, shieldCooldown: recharge, invulnerableFor: cfg.ship.invulnerableDuration } }
+    // Dimensão (22.16): a nave pisca sem levar dano por `shieldPhaseTime` s (via `invulnerableFor`)
+    // e a recarga do escudo ganha `shield.phaseRechargeBonus`.
+    const phase = stats.shieldPhaseTime ?? 0
+    const bonus = (cfg.shield ?? GameConfig.shield).phaseRechargeBonus
+    cur = {
+      ...cur,
+      ship: {
+        ...ship,
+        shieldCooldown: phase > 0 ? recharge + bonus : recharge,
+        invulnerableFor: phase > 0 ? phase : cfg.ship.invulnerableDuration,
+      },
+    }
     events.push({ type: 'shieldAbsorbed' })
 
     // Refletor (22.9): o projetil inimigo volta como projetil da nave, direcao invertida.
@@ -418,6 +449,25 @@ export function resolveCollisions(state, hits, rng, cfg = GameConfig) {
         damageBoss(g)
       }
       drones[hit.drone] = { ...d, hitIds: [...(d.hitIds ?? []), id] }
+    } else if (hit.type === 'dashHit') {
+      const dmg = cur.ship.stats.dashContactDamage ?? 0
+      let id
+      if (hit.target === 'asteroid') {
+        const a = asteroids[hit.index]
+        if (!a) continue
+        id = a.id
+        damageAsteroid(hit.index, dmg)
+      } else if (hit.target === 'enemy') {
+        const e = enemies[hit.index]
+        if (!e) continue
+        id = e.id
+        damageEnemy(hit.index, dmg)
+      } else {
+        if (!boss) continue
+        id = boss.id
+        damageBoss(dmg)
+      }
+      cur = { ...cur, ship: { ...cur.ship, dashHitIds: [...(cur.ship.dashHitIds ?? []), id] } }
     } else if (hit.type === 'shipAsteroid') {
       if (!asteroids[hit.asteroid]) continue
       impact(cfg.collision.asteroidDamage)

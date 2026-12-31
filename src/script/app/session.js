@@ -16,9 +16,10 @@ import { createScreenMachine } from './screens.js'
  * cada tela.
  *
  * @param {{ cfg?: import('../core/config.js').GameConfig, rng: import('../core/rng.js').Rng,
- *   save: { load: Function, save: Function }, seed?: () => number }} deps
+ *   save: { load: Function, save: Function }, seed?: () => number,
+ *   settingsStore?: { load: () => import('./settings.js').GameSettings, save: (s: import('./settings.js').GameSettings) => void } }} deps
  */
-export function createSession({ cfg = GameConfig, rng, save, seed = () => 1 }) {
+export function createSession({ cfg = GameConfig, rng, save, seed = () => 1, settingsStore }) {
   const machine = createScreenMachine('menu')
   const loaded = save.load()
   let progress = loaded.data
@@ -42,6 +43,10 @@ export function createSession({ cfg = GameConfig, rng, save, seed = () => 1 }) {
   let summary = null
   /** @type {import('../core/simulation.js').step extends (...a: any) => infer R ? R['events'] : never} */
   let lastEvents = []
+  /** Eventos ainda não consumidos pelo som (vários passos por quadro). @type {typeof lastEvents} */
+  let pending = []
+  /** @type {import('./settings.js').GameSettings} */
+  let settings = settingsStore ? settingsStore.load() : { version: 1, volume: { sfx: 0.8, music: 0.5 }, screen: { minScale: 0.5, maxScale: 2 }, input: 'auto' }
 
   const catalog = cfg.upgrades.catalog
 
@@ -79,6 +84,18 @@ export function createSession({ cfg = GameConfig, rng, save, seed = () => 1 }) {
     get nodeGain() { return nodeGain },
     get summary() { return summary },
     get events() { return lastEvents },
+    /** Entrega e esvazia os eventos acumulados desde a última chamada (para o som). */
+    drainEvents() {
+      const out = pending
+      pending = []
+      return out
+    },
+    get settings() { return settings },
+    /** Muda um volume (0 a 1) e grava a configuração. */
+    setVolume(/** @type {'sfx' | 'music'} */ kind, /** @type {number} */ value) {
+      settings = { ...settings, volume: { ...settings.volume, [kind]: Math.min(1, Math.max(0, value)) } }
+      settingsStore?.save(settings)
+    },
     get notice() { return loaded.notice },
 
     /** Menu: escolhe o modelo e abre a cutscene. */
@@ -106,6 +123,7 @@ export function createSession({ cfg = GameConfig, rng, save, seed = () => 1 }) {
       const out = step(run, input, dt, rng, cfg)
       run = /** @type {typeof run} */ (out.state)
       lastEvents = out.events
+      pending.push(...out.events)
       for (const ev of out.events) {
         if (ev.type !== 'explosion' && ev.type !== 'bossDefeated') continue
         if (ev.type === 'bossDefeated') runStats[ev.profile === 'boss' ? 'bosses' : 'miniBosses']++

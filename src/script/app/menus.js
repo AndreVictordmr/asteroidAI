@@ -19,6 +19,11 @@ import { shopListing } from '../core/shop.js'
  * @property {MenuOption[]} options
  */
 
+/** Próximo volume na sequência 0, 25, 50, 75, 100 %, voltando a 0. @param {number} v */
+export function nextVolume(v) {
+  return v >= 0.99 ? 0 : Math.round((Math.floor(v * 4 + 0.001) + 1) * 25) / 100
+}
+
 const RARITY = { common: 'comum', uncommon: 'incomum', rare: 'rara', epic: 'épica', legendary: 'lendária' }
 const NODE_NAMES = { combat: 'Fase', event: 'Evento', shop: 'Loja', miniBoss: 'Mini chefe', boss: 'Chefe' }
 
@@ -159,10 +164,15 @@ export function buildMenu(s, cfg = GameConfig) {
           'Impulso: Shift',
           'Pausa: Esc',
           'Menus: setas para escolher, Enter confirma, Esc volta',
+          'Controle: analógico gira, A atira, B impulso, Start pausa',
+          'Toque: botões na tela (aparecem em aparelhos com toque)',
           '',
-          'Volume e tela: em breve.',
         ],
-        options: [back],
+        options: [
+          { label: `Volume dos efeitos: ${Math.round(s.settings.volume.sfx * 100)}% (Enter muda)`, run: () => s.setVolume('sfx', nextVolume(s.settings.volume.sfx)) },
+          { label: `Volume da música: ${Math.round(s.settings.volume.music * 100)}% (Enter muda)`, run: () => s.setVolume('music', nextVolume(s.settings.volume.music)) },
+          back,
+        ],
       }
     case 'shop': {
       const stock = s.stock

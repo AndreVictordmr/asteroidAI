@@ -6,10 +6,16 @@ import { createRng } from './core/rng.js'
 import { createGameLoop } from './app/loop.js'
 import { createSaveSystem } from './app/save.js'
 import { createSession } from './app/session.js'
+import { buildHud } from './app/hud.js'
 import { buildMenu, phaseNumber, nodeLabel } from './app/menus.js'
 import { createKeyboardInput } from './adapters/input.js'
+import { createGamepadInput } from './adapters/gamepad.js'
+import { createTouchControls } from './adapters/touch.js'
+import { detectInput } from './app/settings.js'
 import { createRenderer } from './adapters/renderer.js'
 import { createLocalStorageAdapter } from './adapters/storage.js'
+import { createAudioPlayer } from './adapters/audio.js'
+import { createSettingsStore } from './app/settingsStore.js'
 import { fitScale } from './app/settings.js'
 import settings from '../assets/conf/settings.json'
 
@@ -25,12 +31,36 @@ function fit() {
 window.addEventListener('resize', fit)
 fit()
 
-const input = createKeyboardInput(window)
+const keyboard = createKeyboardInput(window)
+const pad = createGamepadInput(navigator, (code) => keyboard.press(code))
+// Controles na tela só em aparelho com toque (a escolha manual vem da configuração `input`).
+const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0
+const kind = settings.input === 'auto' ? detectInput({ hasTouch, gamepads: 0 }) : settings.input
+const touch = kind === 'touch' ? createTouchControls(document, (code) => keyboard.press(code)) : null
+
+/** Une teclado, controle e toque: qualquer um pode comandar a nave. */
+const input = {
+  read() {
+    const parts = [keyboard.read(), pad.read(), touch?.read()].filter(Boolean)
+    return {
+      turn: /** @type {-1 | 0 | 1} */ (Math.max(-1, Math.min(1, parts.reduce((s, p) => s + p.turn, 0)))),
+      thrust: parts.some((p) => p.thrust),
+      fire: parts.some((p) => p.fire),
+      dash: parts.some((p) => p.dash),
+    }
+  },
+  onPress: keyboard.onPress,
+}
 const renderer = createRenderer(canvas, GameConfig)
 // Fora do núcleo, a semente pode vir do relógio.
 const rng = createRng(Date.now() >>> 0)
 const save = createSaveSystem(createLocalStorageAdapter(), () => Date.now(), GameConfig)
-const session = createSession({ cfg: GameConfig, rng, save, seed: () => Date.now() >>> 0 })
+const storage = createLocalStorageAdapter()
+const settingsStore = createSettingsStore(storage, /** @type {import('./app/settings.js').GameSettings} */ (settings))
+const session = createSession({ cfg: GameConfig, rng, save, seed: () => Date.now() >>> 0, settingsStore })
+const audio = createAudioPlayer()
+// O navegador só libera o som depois de uma interação: a primeira tecla liga o áudio.
+window.addEventListener('keydown', () => audio.resume())
 
 // Seleção do menu: volta ao topo quando a tela muda.
 let selected = 0
@@ -74,15 +104,18 @@ input.onPress('Escape', () => {
 const loop = createGameLoop({
   step: (dt) => session.step(input.read(), dt),
   render: () => {
+    pad.poll()
+    audio.setVolume(session.settings.volume)
+    for (const ev of session.drainEvents()) {
+      audio.play(ev.type)
+      if (ev.type === 'explosion') renderer.burst(ev.at, ev.source)
+    }
     const run = session.run
     if (session.machine.screen === 'combat' && run) {
       const node = run.map.nodes[run.currentNodeId]
-      renderer.render({
-        state: run,
-        input: input.read(),
-        node: { name: nodeLabel(node, phaseNumber(run)), wave: run.waveIndex + 1, wavesTotal: run.wavesTotal },
-        help: HELP,
-      })
+      const boss = node.kind === 'boss' || node.kind === 'miniBoss'
+      const info = { name: nodeLabel(node, phaseNumber(run)), wave: run.waveIndex + 1, wavesTotal: run.wavesTotal, boss }
+      renderer.render({ state: run, input: input.read(), hud: buildHud(run, info), help: HELP })
       return
     }
     const m = menu()

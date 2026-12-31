@@ -112,24 +112,24 @@ Fazer nesta ordem e só passar à próxima quando a anterior estiver fechada. De
 
 - [x] 13. Checkpoint: rodar `npm test` e confirmar que tudo passa.
 
-- [ ] 14. Adaptadores e interface
-  - [ ] 14.1 Entrada de teclado (inclui tecla de impulso), `Renderer` Canvas 2D, efeitos de partículas e piscar na invulnerabilidade
+- [x] 14. Adaptadores e interface
+  - [x] 14.1 Entrada de teclado (inclui tecla de impulso), `Renderer` Canvas 2D, efeitos de partículas e piscar na invulnerabilidade
     - _Requisitos: 4.5, 15.2, 15.3, 17.1_
-  - [ ] 14.2 `buildHud`, `formatUpgradeOption`, `formatShopEntry` e `formatSummary`; telas de mapa, escolha de modelo, recompensa, evento, loja da partida, loja permanente e resumo
+  - [x] 14.2 `buildHud`, `formatUpgradeOption`, `formatShopEntry` e `formatSummary`; telas de mapa, escolha de modelo, recompensa, evento, loja da partida, loja permanente e resumo
     - _Requisitos: 5.6, 6.7, 8.3, 10.4, 11.1, 13.1 a 13.3, 18.6_
   - [ ] 14.3 Testes de propriedade: Property 18. Testes unitários do HUD
     - _Requisitos: 6.7, 10.4, 11.1, 13.1_
-  - [ ] 14.4 `AudioPlayer` com Web Audio, controle de volume no menu e música em repetição
+  - [x] 14.4 `AudioPlayer` com Web Audio, controle de volume no menu e música em repetição
     - _Requisitos: 15.1, 15.4, 15.5_
   - [x] 14.5 Configuração de jogo: `settings.json` em `src/assets/conf/`, `app/settings.js` (`detectInput`, `fitScale`, `parseSettings`), gravação em `asteroid.settings`
     - Feito só a parte lógica. A gravação em localStorage (steroid.settings) e a leitura de controle/toque ficam para depois (14.6 e 14.4).
     - _Requisitos: 25.1, 25.5, 26.1 a 26.4_
-  - [ ] 14.6 `InputAdapter` com controle (Gamepad API) e toque, controles na tela em modo toque, escala do canvas ao redimensionar
+  - [x] 14.6 `InputAdapter` com controle (Gamepad API) e toque, controles na tela em modo toque, escala do canvas ao redimensionar
     - _Requisitos: 25.2, 25.3, 25.4, 26.2_
   - [x] 14.7 Testes unitários de `detectInput`, `fitScale` e `parseSettings`
     - _Requisitos: 25.1, 25.5, 26.1, 26.3_
 
-  - [ ] 14.8 Telas e fluxo do esquema do autor (docs/referencias/telas.png), nesta ordem: Menu → Jogo → cutscene → Arena (combate) → Mapa. Do Mapa: Info da nave, Config, nó de Boss e volta para a Arena do próximo nó. O Boss é uma Arena de combate com a mecânica do chefe, não uma tela própria. Game over volta ao Menu. O tutorial da arena foi riscado pelo autor: não fazer. Cutscene, Info da nave e Config entram como telas simples (a cutscene pode ser um quadro estático até haver arte)
+  - [x] 14.8 Telas e fluxo do esquema do autor (docs/referencias/telas.png), nesta ordem: Menu → Jogo → cutscene → Arena (combate) → Mapa. Do Mapa: Info da nave, Config, nó de Boss e volta para a Arena do próximo nó. O Boss é uma Arena de combate com a mecânica do chefe, não uma tela própria. Game over volta ao Menu. O tutorial da arena foi riscado pelo autor: não fazer. Cutscene, Info da nave e Config entram como telas simples (a cutscene pode ser um quadro estático até haver arte)
     - A Build tem interações próprias: nesta tarefa só deixar o sistema pronto (pp/screens.js com as transições testadas), sem tela de edição da build
     - Testes unitários de cada transição, inclusive game over → menu e volta do Info/Config ao Mapa
     - _Requisitos: 14.1 a 14.5, 18.2_
