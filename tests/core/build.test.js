@@ -156,7 +156,13 @@ describe('activeCategories', () => {
   })
 
   it('a Modificação de Ajuda ativa a subcategoria', () => {
-    expect(activeCategories(apply(['shield', 'drones']), catalog)).toEqual(['shot', 'acceleration', 'dash', 'drones', 'shield'])
+    expect(activeCategories(apply(['shield']), catalog)).toEqual(['shot', 'acceleration', 'dash', 'shield'])
+  })
+
+  it('cada slot guarda uma Modificação: drone bloqueia escudo, rebatedor bloqueia esfera e múltiplo', () => {
+    expect(apply(['drones', 'shield']).map((e) => e.id)).toEqual(['drones'])
+    expect(apply(['bounce', 'sphere', 'multiShot']).map((e) => e.id)).toEqual(['bounce'])
+    expect(apply(['sustain', 'drones']).map((e) => e.id)).toEqual(['sustain'])
   })
 
   it('um atributo da subcategoria sozinho não a ativa', () => {

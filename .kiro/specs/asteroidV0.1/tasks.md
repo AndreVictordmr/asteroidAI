@@ -8,6 +8,13 @@ A partida é uma corrida por um mapa de nós (combate, evento, loja, mini chefe 
 
 ## Tarefas
 
+## Ordem de trabalho (definida pelo autor)
+
+Fazer nesta ordem e só passar à próxima quando a anterior estiver fechada. Depois das três, rodar <registro>.
+
+1. **Mecânicas de jogo (fundação):** slots de modificação no spec (requisitos e design), drones com recarga (proteção gira e dá dano, tiro atira e entra em recarga), opções do escudo (dano, refletor, dimensão), Impulso (dano, desaparece), bug da rebatida (aguarda relato do autor), tarefa 9 (mapa, corrida, recompensas, eventos, loja da partida), tarefa 12.1 (Simulation.step).
+2. **Sistemas:** tarefas 10 (pontuação, moeda, loja permanente), 11 (salvamento), 12.2 (laço e máquina de telas), 14.8 (fluxo de telas), 14.5 (configuração).
+3. **Design (visual e som):** aparência própria dos tiros por modificação, renderer, HUD, partículas, áudio, telas desenhadas (14.1 a 14.4, 14.6).
 - [x] 1. Preparar o projeto
   - Instalar Node.js (LTS), rodar `npm install` e confirmar que `npm test` e `npm run dev` iniciam.
   - Criar `core/vec2.js`, `core/rng.js` (gerador com semente, ex.: mulberry32) e `core/config.js` com `GameConfig`.
@@ -97,7 +104,7 @@ A partida é uma corrida por um mapa de nós (combate, evento, loja, mini chefe 
 - [ ] 12. Simulação e laço de jogo
   - [ ] 12.1 Implementar `Simulation.step` na ordem definida no design, com impulso, drones e fim de nó, e emitir `GameEvent`
     - _Requisitos: 2.1 a 4.4, 5.2, 5.3, 8.4, 17.1_
-  - [ ] 12.2 Implementar `GameLoop` com passo fixo de 1/120 s, acumulador limitado e máquina de telas (menu, escolha de modelo, mapa, combate, recompensa, evento, loja da partida, pausa, resumo, loja permanente)
+  - [ ] 12.2 Implementar `GameLoop` com passo fixo de 1/120 s, acumulador limitado e máquina de telas conforme o esquema docs/referencias/telas.png (ver 14.8), além de escolha de modelo, recompensa, evento, loja da partida, pausa, resumo e loja permanente
     - _Requisitos: 5.2, 5.3, 14.1 a 14.5, 16.2, 16.3, 18.2_
   - [ ] 12.3 Testes de propriedade: Properties 31 e 32. Testes unitários das transições de tela e do chefe (8.4)
     - _Requisitos: 14.3, 16.3_
@@ -120,6 +127,10 @@ A partida é uma corrida por um mapa de nós (combate, evento, loja, mini chefe 
   - [ ] 14.7 Testes unitários de `detectInput`, `fitScale` e `parseSettings`
     - _Requisitos: 25.1, 25.5, 26.1, 26.3_
 
+  - [ ] 14.8 Telas e fluxo do esquema do autor (docs/referencias/telas.png), nesta ordem: Menu → Jogo → cutscene → Arena (combate) → Mapa. Do Mapa: Info da nave, Config, nó de Boss e volta para a Arena do próximo nó. O Boss é uma Arena de combate com a mecânica do chefe, não uma tela própria. Game over volta ao Menu. O tutorial da arena foi riscado pelo autor: não fazer. Cutscene, Info da nave e Config entram como telas simples (a cutscene pode ser um quadro estático até haver arte)
+    - A Build tem interações próprias: nesta tarefa só deixar o sistema pronto (pp/screens.js com as transições testadas), sem tela de edição da build
+    - Testes unitários de cada transição, inclusive game over → menu e volta do Info/Config ao Mapa
+    - _Requisitos: 14.1 a 14.5, 18.2_
 - [ ] 15. Verificação final
   - Teste de carga com 100 entidades (16.1) e teste de latência de entrada (16.2).
   - Teste manual no navegador: invulnerabilidade, barra do chefe, impulso, mapa, loja do mapa, volume, persistência após recarregar a página.
