@@ -25,9 +25,9 @@ A partida é uma corrida por um mapa de nós (combate, evento, loja, mini chefe 
     - _Requisitos: 17.1, 17.2, 17.3_
 
 - [ ] 3. Disparo e projéteis
-  - [ ] 3.1 Implementar disparo com recarga e remoção por alcance
+  - [x] 3.1 Implementar disparo com recarga e remoção por alcance
     - _Requisitos: 2.1, 2.2, 2.4_
-  - [ ] 3.2 Testes de propriedade: Properties 5 e 7
+  - [x] 3.2 Testes de propriedade: Properties 5 e 7
     - _Requisitos: 2.1, 2.2, 2.4_
 
 - [ ] 4. Asteroides, colisões e dano

@@ -138,6 +138,11 @@ function wrap(p: Vec2, arena: { width: number; height: number }): Vec2
 // Atualiza a nave por dt. Aplica rotação, propulsão, impulso, atrito e limite de velocidade.
 function stepShip(ship: Ship, input: ShipInput, cfg: ShipConfig, dt: number): Ship  // ShipConfig = { arena }; as estatísticas vêm de ship.stats
 // ShipInput = { turn: -1|0|1; thrust: boolean; fire: boolean; dash: boolean }
+
+// Disparo (2.1, 2.2): checa fireCooldown do início do passo; devolve a nave com a recarga atualizada e os projéteis criados.
+function fireShip(ship: Ship, input: ShipInput, cfg: { ship: { radius; multiShotSpread } }, dt: number): { ship: Ship; projectiles: Projectile[] }
+// Move o projétil com wrap; devolve null quando traveled >= range (2.4).
+function stepProjectile(p: Projectile, cfg: { arena }, dt: number): Projectile | null
 ```
 
 Regras de `stepShip`:

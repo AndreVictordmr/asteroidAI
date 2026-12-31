@@ -68,3 +68,70 @@ export function stepShip(ship, input, cfg, dt) {
 
   return { ...ship, angle, vel, pos }
 }
+/**
+ * Projétil, como no design. `traveled` é a distância já percorrida.
+ * @typedef {Object} Projectile
+ * @property {Vec2} pos
+ * @property {Vec2} vel
+ * @property {number} damage
+ * @property {number} traveled
+ * @property {number} range
+ * @property {number} piercingLeft
+ * @property {number} bouncesLeft
+ * @property {'ship' | 'enemy' | 'drone'} owner
+ */
+
+/**
+ * Dispara a nave (2.1, 2.2). Só dispara se `fireCooldown <= 0` no início do
+ * passo; com recarga em andamento o comando é ignorado e a recarga diminui por
+ * `dt`. Os projéteis nascem na ponta da nave, na direção do ângulo. Com mais de
+ * um projétil, eles se abrem em leque de `cfg.ship.multiShotSpread`.
+ * @template {Ship & { fireCooldown?: number }} S
+ * @param {S} ship
+ * @param {ShipInput} input
+ * @param {{ ship: { radius: number, multiShotSpread: number } }} cfg
+ * @param {number} dt
+ * @returns {{ ship: S, projectiles: Projectile[] }}
+ */
+export function fireShip(ship, input, cfg, dt) {
+  const { stats } = ship
+  const cooldown = ship.fireCooldown ?? 0
+
+  if (!input.fire || cooldown > 0) {
+    return { ship: { ...ship, fireCooldown: Math.max(0, cooldown - dt) }, projectiles: [] }
+  }
+
+  const count = stats.projectileCount
+  const spread = cfg.ship.multiShotSpread
+  const projectiles = []
+  for (let i = 0; i < count; i++) {
+    const offset = count > 1 ? (i / (count - 1) - 0.5) * spread : 0
+    const a = ship.angle + offset
+    const dir = { x: Math.cos(a), y: Math.sin(a) }
+    projectiles.push({
+      pos: add(ship.pos, scale(dir, cfg.ship.radius)),
+      vel: scale(dir, stats.projectileSpeed),
+      damage: stats.projectileDamage,
+      traveled: 0,
+      range: stats.projectileRange,
+      piercingLeft: stats.piercing,
+      bouncesLeft: 0,
+      owner: /** @type {const} */ ('ship'),
+    })
+  }
+  return { ship: { ...ship, fireCooldown: stats.fireInterval }, projectiles }
+}
+
+/**
+ * Move o projétil por `dt` com wrap (2.5). Devolve `null` quando ele chega ao
+ * alcance máximo (2.4): `traveled >= range`.
+ * @param {Projectile} p
+ * @param {{ arena: { width: number, height: number } }} cfg
+ * @param {number} dt
+ * @returns {Projectile | null}
+ */
+export function stepProjectile(p, cfg, dt) {
+  const traveled = p.traveled + length(p.vel) * dt
+  if (traveled >= p.range) return null
+  return { ...p, traveled, pos: wrap(add(p.pos, scale(p.vel, dt)), cfg.arena) }
+}

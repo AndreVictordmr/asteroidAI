@@ -61,3 +61,69 @@ export function shipArb(arena) {
 
 /** Passo de tempo positivo, de 1 ms a 0,25 s (o teto do quadro em GameConfig). */
 export const dtArb = fc.double({ min: 0.001, max: 0.25, noNaN: true })
+
+/** Estatisticas de disparo da nave (so as usadas por fireShip). */
+export const fireStatsArb = fc.record({
+  fireInterval: fc.double({ min: 0.05, max: 2, noNaN: true }),
+  projectileCount: fc.integer({ min: 1, max: 7 }),
+  piercing: fc.integer({ min: 0, max: 5 }),
+  projectileSpeed: fc.double({ min: 50, max: 1000, noNaN: true }),
+  projectileRange: fc.double({ min: 20, max: 1500, noNaN: true }),
+  projectileDamage: fc.double({ min: 0.5, max: 50, noNaN: true }),
+})
+
+/** Config de disparo: raio da nave e abertura do leque. */
+export const fireCfgArb = fc.record({
+  ship: fc.record({
+    radius: fc.double({ min: 1, max: 40, noNaN: true }),
+    multiShotSpread: fc.double({ min: 0, max: 1.5, noNaN: true }),
+  }),
+})
+
+/**
+ * Nave pronta para `fireShip`, com `fireCooldown` dado por `cooldownArb`.
+ * @param {{ width: number, height: number }} arena
+ * @param {import('fast-check').Arbitrary<number>} cooldownArb
+ */
+export function firingShipArb(arena, cooldownArb) {
+  return fc
+    .record({
+      stats: fireStatsArb,
+      px: fc.double({ min: 0, max: 1, noNaN: true, maxExcluded: true }),
+      py: fc.double({ min: 0, max: 1, noNaN: true, maxExcluded: true }),
+      angle: fc.double({ min: 0, max: Math.PI * 2, noNaN: true, maxExcluded: true }),
+      fireCooldown: cooldownArb,
+    })
+    .map(({ stats, px, py, angle, fireCooldown }) => ({
+      pos: { x: px * arena.width, y: py * arena.height },
+      vel: { x: 0, y: 0 },
+      angle,
+      fireCooldown,
+      stats,
+    }))
+}
+
+/**
+ * Projetil novo (traveled = 0), dentro da arena, com velocidade > 0.
+ * @param {{ width: number, height: number }} arena
+ */
+export function projectileArb(arena) {
+  return fc
+    .record({
+      px: fc.double({ min: 0, max: 1, noNaN: true, maxExcluded: true }),
+      py: fc.double({ min: 0, max: 1, noNaN: true, maxExcluded: true }),
+      dir: fc.double({ min: 0, max: Math.PI * 2, noNaN: true }),
+      speed: fc.double({ min: 50, max: 1000, noNaN: true }),
+      range: fc.double({ min: 20, max: 1500, noNaN: true }),
+    })
+    .map(({ px, py, dir, speed, range }) => ({
+      pos: { x: px * arena.width, y: py * arena.height },
+      vel: { x: Math.cos(dir) * speed, y: Math.sin(dir) * speed },
+      damage: 1,
+      traveled: 0,
+      range,
+      piercingLeft: 0,
+      bouncesLeft: 0,
+      owner: /** @type {const} */ ('ship'),
+    }))
+}

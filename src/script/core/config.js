@@ -17,7 +17,7 @@
  * @typedef {Object} GameConfig
  * @property {{ fixedStep: number, maxFrameTime: number }} time
  * @property {{ width: number, height: number }} arena
- * @property {{ startHp: number, radius: number, invulnerableDuration: number, stats: ShipStats }} ship
+ * @property {{ startHp: number, radius: number, multiShotSpread: number, invulnerableDuration: number, stats: ShipStats }} ship
  * @property {{ lifetime: number }} powerUp
  * @property {{ everyNWaves: number }} boss
  * @property {{ optionCount: number }} upgrades
@@ -39,6 +39,8 @@ export const GameConfig = deepFreeze({
   ship: {
     startHp: 3,
     radius: 12,
+    // Ângulo total (rad) em que se abrem os projéteis de um disparo múltiplo.
+    multiShotSpread: 0.3,
     // Requisito 4.3: invulnerabilidade de 1,5 s após sofrer dano.
     invulnerableDuration: 1.5,
     stats: {

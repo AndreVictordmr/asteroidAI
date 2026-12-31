@@ -3,6 +3,8 @@
 ```
 src/
   asteroid.html          página do jogo (canvas)
+  assets/
+    img/                 somente imagens usadas no jogo. Caminho no HTML e no código: `./assets/img/<arquivo>` (relativo a `src/`)
   script/
     game.js              ponto de entrada: liga adaptadores, laço e telas
     core/                núcleo puro, sem E/S
@@ -33,6 +35,8 @@ src/
       renderer.js        Canvas 2D, HUD
       audio.js           Web Audio
       storage.js         localStorage
+docs/
+  referencias/           esboços do autor (modelo_move, modelo_sis, tipos). Não entram no build
 tests/
   core/                  testes de propriedades e unitários do núcleo
   app/                   testes do SaveSystem, telas e laço
