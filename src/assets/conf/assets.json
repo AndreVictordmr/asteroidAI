@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "images": {
+    "menu": "menu.png",
+    "cutscene": "cutscene.png",
+    "background": "background.png",
+    "ship": "ship.png",
+    "asteroidLarge": "asteroid_large.png",
+    "asteroidMedium": "asteroid_medium.png",
+    "asteroidSmall": "asteroid_small.png",
+    "hunter": "hunter.png",
+    "shooter": "shooter.png",
+    "miniBoss": "mini_boss.png",
+    "boss": "boss.png",
+    "droneShooter": "drone.png",
+    "droneGuard": "drone_guard.png"
+  }
+}

@@ -65,6 +65,11 @@ describe('Property 34: Mapa', () => {
         // Combates: dificuldade 1 a 3, ondas de 1 a 5 dentro dos limites da dificuldade.
         for (const n of map.nodes.filter((x) => x.kind === 'combat')) {
           expect([1, 2, 3]).toContain(n.difficulty)
+          // Sobrevivência conta por tempo: tem 1 onda e duration (tarefa de arena de sobrevivência).
+          if (n.arena === 'survival') {
+            expect(n.waves).toBe(1)
+            continue
+          }
           const spec = difficultySpec(n.difficulty, cfg)
           expect(n.waves).toBeGreaterThanOrEqual(Math.max(1, spec.minWaves))
           expect(n.waves).toBeLessThanOrEqual(Math.min(5, spec.maxWaves))

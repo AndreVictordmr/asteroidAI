@@ -130,6 +130,9 @@ A descrição do usuário é breve ("um jogo asteroid com elementos de roguelite
 4. THE Gerador_de_Ondas SHALL gerar, para cada Nó_de_Combate, de uma a cinco Ondas, com tipos de Inimigo e quantidades definidos pela Dificuldade do nó.
 5. WHEN uma Onda inicia, THE Gerador_de_Ondas SHALL posicionar os Asteroides e Inimigos a uma distância mínima da Nave definida por configuração.
 6. THE Jogo SHALL exibir o número da Onda atual e o total de Ondas do nó durante o combate.
+7. THE Jogo SHALL oferecer dois tipos de Arena em Nó_de_Combate: de Ondas (critérios 1 a 6) e de Sobrevivência. Nós de combate da camada 2 em diante do Mapa SHALL ser de Sobrevivência com a chance definida por configuração.
+8. WHILE a Arena é de Sobrevivência, THE Jogo SHALL gerar Asteroides e Inimigos em fluxo contínuo na borda da Arena, longe da Nave, com intervalo que diminui com o tempo e total de entidades limitado por configuração.
+9. WHEN o tempo da Arena de Sobrevivência (definido pela Dificuldade) se esgota, THE Jogo SHALL remover Asteroides, Inimigos e Projéteis inimigos, concluir o Nó_de_Combate e conceder a Recompensa_de_Combate. THE Jogo SHALL exibir o tempo restante.
 
 ### Requirement 6: Melhorias de partida (build)
 

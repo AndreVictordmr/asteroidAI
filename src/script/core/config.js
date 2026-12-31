@@ -262,6 +262,17 @@ const STANDARD_LIMITS = {
  */
 
 /**
+ * @typedef {Object} SurvivalConfig
+ * @property {number} chance Chance de um nó de combate (camada 2 em diante) ser de sobrevivência.
+ * @property {number[]} durationByDifficulty Duração (s) por dificuldade; índice 0 = nível 1.
+ * @property {number} baseInterval Intervalo (s) entre nascimentos no início.
+ * @property {number} minInterval Menor intervalo possível (s).
+ * @property {number} ramp Quanto o intervalo encolhe com o tempo decorrido (fração da duração).
+ * @property {number} maxEntities Teto de asteroides + inimigos vivos.
+ * @property {number} asteroidChance Chance de o nascimento ser um asteroide (senão, inimigo).
+ * @property {number} initialAsteroids Asteroides grandes ao entrar no nó.
+ */
+/**
  * @typedef {Object} GameConfig
  * @property {{ fixedStep: number, maxFrameTime: number }} time
  * @property {{ width: number, height: number }} arena
@@ -276,6 +287,7 @@ const STANDARD_LIMITS = {
  * @property {ShipModel[]} models O primeiro (`standard`) é o padrão.
  * @property {DronesConfig} drones
  * @property {MapConfig} map
+ * @property {SurvivalConfig} survival Arena de sobrevivência (nascimento contínuo, fase por tempo).
  * @property {RewardConfig} rewards
  * @property {ShopConfig} shop
  * @property {{ nodeCoins: Record<string, number>, drops: Record<string, { chance: number, amount: number }> }} currency Moeda por no concluido (10.2), por dificuldade (1 a 3), 'miniBoss' e 'boss'; `drops` e a moeda solta ao destruir (10.1).
@@ -474,6 +486,17 @@ export const GameConfig = deepFreeze({
     eventChance: 0.3,
     extraLinkChance: 0.35,
     difficultyByLayer: [1, 1, 2, 2, 3, 3, 3],
+  },
+  // Arena de sobrevivência: inimigos e asteroides nascem em fluxo contínuo e a fase conta por tempo.
+  survival: {
+    chance: 0.4,
+    durationByDifficulty: [45, 60, 75],
+    baseInterval: 1.6,
+    minInterval: 0.5,
+    ramp: 1.5,
+    maxEntities: 22,
+    asteroidChance: 0.6,
+    initialAsteroids: 2,
   },
   // Requisito 23: recompensa de combate. Mais atributos que modificacoes; raridade alta cresce com a dificuldade.
   rewards: {

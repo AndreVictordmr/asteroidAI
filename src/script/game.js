@@ -14,6 +14,9 @@ import { createTouchControls } from './adapters/touch.js'
 import { detectInput } from './app/settings.js'
 import { createRenderer } from './adapters/renderer.js'
 import { createLocalStorageAdapter } from './adapters/storage.js'
+import { createAssets } from './adapters/assets.js'
+import { survivalTimeLeft } from './core/run.js'
+import assetManifest from '../assets/conf/assets.json'
 import { createAudioPlayer } from './adapters/audio.js'
 import { createSettingsStore } from './app/settingsStore.js'
 import { fitScale } from './app/settings.js'
@@ -51,7 +54,12 @@ const input = {
   },
   onPress: keyboard.onPress,
 }
-const renderer = createRenderer(canvas, GameConfig)
+// Imagens opcionais: os arquivos de src/assets/img/ entram no build; sem eles o jogo desenha vetor.
+const imageUrls = /** @type {Record<string, string>} */ (
+  import.meta.glob('../assets/img/*.{png,jpg,jpeg,webp,gif,svg}', { eager: true, query: '?url', import: 'default' })
+)
+const assets = createAssets(assetManifest, imageUrls)
+const renderer = createRenderer(canvas, GameConfig, assets)
 // Fora do núcleo, a semente pode vir do relógio.
 const rng = createRng(Date.now() >>> 0)
 const save = createSaveSystem(createLocalStorageAdapter(), () => Date.now(), GameConfig)
@@ -87,8 +95,11 @@ function move(dir) {
   }
 }
 
+// Setas esquerda e direita só navegam nos menus (na arena giram a nave).
 input.onPress('ArrowDown', () => move(1))
 input.onPress('ArrowUp', () => move(-1))
+input.onPress('ArrowRight', () => session.machine.screen !== 'combat' && move(1))
+input.onPress('ArrowLeft', () => session.machine.screen !== 'combat' && move(-1))
 input.onPress('Enter', () => {
   const o = menu()?.options[selected]
   if (o && !o.disabled) o.run()
@@ -114,7 +125,8 @@ const loop = createGameLoop({
     if (session.machine.screen === 'combat' && run) {
       const node = run.map.nodes[run.currentNodeId]
       const boss = node.kind === 'boss' || node.kind === 'miniBoss'
-      const info = { name: nodeLabel(node, phaseNumber(run)), wave: run.waveIndex + 1, wavesTotal: run.wavesTotal, boss }
+      const survivalLeft = node.arena === 'survival' ? survivalTimeLeft(run) : undefined
+      const info = { name: nodeLabel(node, phaseNumber(run)), wave: run.waveIndex + 1, wavesTotal: run.wavesTotal, boss, survivalLeft }
       renderer.render({ state: run, input: input.read(), hud: buildHud(run, info), help: HELP })
       return
     }

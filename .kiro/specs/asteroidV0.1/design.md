@@ -176,11 +176,19 @@ type GameEvent =
   | { type: 'waveCleared'; wave: number }
   | { type: 'bossDefeated'; profile: 'miniBoss' | 'boss' }
   | { type: 'dash' }
+  | { type: 'survivalEnd' }
   | { type: 'runEnded' }
 ```
 
 `step` executa, em ordem: física das entidades, disparo da nave, comportamento de inimigos e chefe, colisões, divisão de asteroides, drops de moeda, verificação de fim de onda, de fim do nó (última onda concluída ou chefe derrotado) e de fim de partida. A passagem entre nós, as recompensas e as lojas ficam no `RunFlow`. Implementação (12.1): `step` chama `stepCombat` e, em um `RunState` com `map`, controla a fase: `playing` vazio vira `waveCleared` (espera `waves.clearDelay` e gera a próxima onda com `waveTimer`) ou `nodeCleared` (última onda, mini chefe ou chefe). `nodeCleared` e `ended` congelam o estado. Drop de moeda (10.1): ao fim de stepCombat, cada asteroide (por tamanho) ou inimigo (por tipo) que sumiu no passo sorteia maybeCoinDrop com o ng, depois de todos os outros sorteios do passo; a moeda soma em GameState.coins. Chefe não solta moeda (paga pelo nó). Chances em GameConfig.currency.drops.
 
+### Arena de sobrevivência (5.7 a 5.9)
+
+- `MapNode.arena` (`'wave'` por padrão, ausente vale `'wave'`) e `MapNode.duration` (s, só sobrevivência; `waves` fica 1). `generateMap` sorteia com o `rng`: só nós de combate da camada 2 em diante, com chance `GameConfig.survival.chance`; as camadas 0 e 1 são sempre ondas. A duração vem de `survival.durationByDifficulty` pela dificuldade do nó.
+- `enterNode` num nó de sobrevivência põe `wavesTotal: 1`, zera `survivalTime` e `survivalTimer` e gera `survival.initialAsteroids` asteroides grandes na borda, longe da nave (`spawnAsteroid` de `core/waves.js`).
+- `step` (`core/simulation.js`): soma `dt` a `survivalTime`. Quando `survivalTimer` esgota (0 ao entrar, então o primeiro nascimento é no primeiro passo), nasce um asteroide (chance `asteroidChance`) ou um inimigo sorteado em `difficultySpec(difficulty).enemyKinds`, na borda e a `minSpawnDistance` ou mais da nave (`spawnAsteroid`/`spawnEnemy` com `edge`), salvo com `maxEntities` asteroides + inimigos vivos. O timer volta a `survivalInterval(time, duration) = max(minInterval, baseInterval / (1 + ramp * time / duration))`.
+- Ao chegar a `duration`: fase `nodeCleared` na hora, asteroides, inimigos e projéteis inimigos removidos, evento `survivalEnd`. Não há fim de onda por tela limpa. A morte da nave encerra a corrida como no modo ondas. `completeNode` é o mesmo do combate.
+- `survivalTimeLeft(run, cfg?)` (`core/run.js`) devolve os segundos restantes (0 fora da sobrevivência), para o HUD.
 ### CollisionSystem
 
 ```ts
@@ -326,7 +334,7 @@ function applyEventOption(run: RunState, opt: EventOption, choice: { removeId?: 
 
 ```ts
 type NodeKind = 'combat' | 'event' | 'shop' | 'miniBoss' | 'boss'
-interface MapNode { id: number; layer: number; kind: NodeKind; difficulty?: 1 | 2 | 3; waves?: number; next: number[] }
+interface MapNode { id: number; layer: number; kind: NodeKind; difficulty?: 1 | 2 | 3; waves?: number; arena?: 'wave' | 'survival'; duration?: number; next: number[] }
 interface GameMap { nodes: MapNode[]; startId: number; bossId: number }
 
 function generateMap(cfg: GameConfig, rng: Rng): GameMap   // usa cfg.map e cfg.waves (ondas por dificuldade)
@@ -513,6 +521,7 @@ interface RunState {
   screen: 'map' | 'combat' | 'event' | 'shop' | 'ended'
   victory: boolean
   coins: number
+  survivalTime: number; survivalTimer: number   // arena de sobrevivência: tempo decorrido e contagem até o próximo nascimento
   score: number
   build: BuildEntry[]
   // combate (preenchido quando screen === 'combat')
@@ -876,3 +885,7 @@ one e 	reasure. ollEvent(catalog, rng, run?, upgrades?) só sorteia eventos com
 - Aviso entre ondas: waves.clearDelay é 3 s e o renderer mostra a contagem.
 - Conquistas: ProgressData ganha stats, chievements e shopUnlocked (save antigo sem eles usa os padrões). GameConfig.achievements lista 10 conquistas (stat, tLeast, unlocks). pplyRunToProgress (core/achievements.js) soma as estatísticas da corrida e libera os itens na loja permanente; a sessão conta destruições pelos eventos explosion e ossDefeated. shopListing separa orSale e ought; purchase recusa item não liberado (locked). Tela de Conquistas no menu.
 - Nomes na interface: combate comum é Fase N (N = fases concluídas + 1); mini chefe e chefe têm nome próprio e não contam como fase. Texto de introdução: ALERTA DE INVASÃO (caça Aegis-09).
+- Cartões: MenuOption.card e MenuView.cards (pp/menus.js, upgradeCard, modelCard) trazem nome, raridade, categoria, tipo, descrição e preço. O renderer desenha em grade de 3 por linha com rolagem; recompensa, loja da partida, tesouro, loja permanente e info da nave usam cartões.
+- Imagens: src/assets/conf/assets.json mapeia chave -> arquivo de src/assets/img/ (guia em LEIA-ME.md da pasta). dapters/assets.js carrega via import.meta.glob do Vite e devolve 
+ull quando falta, e o renderer desenha o vetor. Sprites apontam para a direita. MenuView.image ('menu', 'cutscene') mostra imagem acima do título.
+- Arena de sobrevivência no mapa: Fase N · sobrevivência 45 s; o HUD mostra Sobreviva: N s.

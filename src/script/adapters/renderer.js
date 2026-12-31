@@ -21,9 +21,10 @@
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {import('../core/config.js').GameConfig} cfg
+ * @param {{ get: (key: string) => any } | null} [assets] Imagens (ver `adapters/assets.js`); sem elas desenha vetor.
  * @returns {{ burst: (at: Vec2, source: 'asteroid' | 'enemy' | 'boss') => void, render: (view: View) => void, renderMenu: (menu: import('../app/menus.js').MenuView, selected: number) => void }}
  */
-export function createRenderer(canvas, cfg) {
+export function createRenderer(canvas, cfg, assets = null) {
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'))
   const { width, height } = cfg.arena
   canvas.width = width
@@ -45,6 +46,22 @@ export function createRenderer(canvas, cfg) {
         draw(x, y)
       }
     }
+  }
+
+  /**
+   * Desenha o sprite `key` centrado em (x, y), com `size` px de lado e girado por `angle`
+   * (sprites apontam para a direita). Devolve false se a imagem não existe.
+   * @param {string} key @param {number} x @param {number} y @param {number} size @param {number} [angle]
+   */
+  function sprite(key, x, y, size, angle = 0) {
+    const img = assets?.get(key)
+    if (!img) return false
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(angle)
+    ctx.drawImage(img, -size / 2, -size / 2, size, size)
+    ctx.restore()
+    return true
   }
 
   /** @param {View} view */
@@ -72,7 +89,13 @@ export function createRenderer(canvas, cfg) {
         ctx.strokeStyle = inDash ? '#6cf' : '#f93'
         ctx.stroke()
       }
-      // Corpo: triângulo com a ponta na direção do ângulo.
+      // Corpo: sprite se existir; senão triângulo com a ponta na direção do ângulo.
+      const img = assets?.get('ship')
+      if (img) {
+        ctx.drawImage(img, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6)
+        ctx.restore()
+        return
+      }
       ctx.beginPath()
       ctx.moveTo(r, 0)
       ctx.lineTo(-r * 0.8, -r * 0.7)
@@ -91,6 +114,8 @@ export function createRenderer(canvas, cfg) {
     ctx.lineWidth = 2
     for (const a of state.asteroids) {
       eachWrapCopy(a.pos, a.radius, (x, y) => {
+        const key = a.size === 'large' ? 'asteroidLarge' : a.size === 'medium' ? 'asteroidMedium' : 'asteroidSmall'
+        if (sprite(key, x, y, a.radius * 2.2, a.id * 0.7)) return
         ctx.beginPath()
         ctx.arc(x, y, a.radius, 0, Math.PI * 2)
         ctx.stroke()
@@ -160,6 +185,7 @@ export function createRenderer(canvas, cfg) {
       // Aponta para onde se move.
       const angle = Math.atan2(e.vel.y, e.vel.x)
       eachWrapCopy(e.pos, r, (x, y) => {
+        if (sprite(e.kind, x, y, r * 2.4, angle)) return
         ctx.save()
         ctx.translate(x, y)
         ctx.rotate(angle)
@@ -196,6 +222,7 @@ export function createRenderer(canvas, cfg) {
     ctx.lineWidth = 3
     ctx.strokeStyle = b.profile === 'boss' ? '#f33' : '#fa3'
     eachWrapCopy(b.pos, r, (x, y) => {
+      if (sprite(b.profile, x, y, r * 2.2)) return
       // Hexágono.
       ctx.beginPath()
       for (let i = 0; i < 6; i++) {
@@ -280,6 +307,7 @@ export function createRenderer(canvas, cfg) {
           ctx.stroke()
           ctx.lineWidth = 2
         }
+        if (sprite('droneGuard', d.pos.x, d.pos.y, r * 2.4, (d.spinAngle ?? 0) * 3)) continue
         ctx.strokeStyle = spinning ? '#fa4' : (d.timer ?? 0) > 0 ? '#654' : '#da6'
         ctx.beginPath()
         ctx.moveTo(d.pos.x, d.pos.y - r)
@@ -290,7 +318,8 @@ export function createRenderer(canvas, cfg) {
         ctx.stroke()
         continue
       }
-      // Drone de tiro: quadrado; apagado enquanto recarrega.
+      // Drone de tiro: sprite ou quadrado; apagado enquanto recarrega.
+      if (sprite('droneShooter', d.pos.x, d.pos.y, 18)) continue
       ctx.strokeStyle = d.fireCooldown > 0 ? '#375' : '#6f9'
       ctx.beginPath()
       ctx.rect(d.pos.x - 4, d.pos.y - 4, 8, 8)
@@ -343,39 +372,157 @@ export function createRenderer(canvas, cfg) {
     ctx.stroke()
   }
 
+  // ---- Cartões (melhorias e naves) ----
+  const CARD_W = 290
+  const CARD_H = 132
+  const CARDS_PER_ROW = 3
+  const GAP = 14
+  const RARITY_COLOR = { common: '#aab', uncommon: '#6c6', rare: '#59f', epic: '#c6f', legendary: '#fb3' }
+  let firstRow = 0
+
+  /** Quebra o texto em linhas que cabem em `maxW` px. @param {string} text @param {number} maxW */
+  function wrap(text, maxW) {
+    /** @type {string[]} */
+    const lines = []
+    let cur = ''
+    for (const word of text.split(' ')) {
+      const test = cur ? `${cur} ${word}` : word
+      if (ctx.measureText(test).width > maxW && cur) {
+        lines.push(cur)
+        cur = word
+      } else cur = test
+    }
+    if (cur) lines.push(cur)
+    return lines
+  }
+
+  /**
+   * Desenha uma fileira de cartões centrada, a partir de `y`. `selected` é o índice na fileira (-1 = nenhum).
+   * @param {import('../app/menus.js').Card[]} cards @param {number} y @param {number} selected
+   * @param {boolean} pick Se são selecionáveis. @param {boolean[]} [disabled]
+   */
+  function drawCardRow(cards, y, selected, pick, disabled = []) {
+    const total = cards.length * CARD_W + (cards.length - 1) * GAP
+    const x0 = (width - total) / 2
+    cards.forEach((c, i) => {
+      const x = x0 + i * (CARD_W + GAP)
+      const on = pick && i === selected
+      const off = disabled[i] === true
+      const color = RARITY_COLOR[c.rarity] ?? '#aab'
+      ctx.fillStyle = on ? '#1a2540' : '#0e1426'
+      ctx.fillRect(x, y, CARD_W, CARD_H)
+      ctx.strokeStyle = off ? '#445' : color
+      ctx.lineWidth = on ? 3 : 1.5
+      ctx.strokeRect(x, y, CARD_W, CARD_H)
+      ctx.textAlign = 'left'
+      ctx.font = 'bold 16px monospace'
+      ctx.fillStyle = off ? '#778' : on ? '#ff6' : '#fff'
+      ctx.fillText(c.title, x + 10, y + 22)
+      ctx.font = '11px monospace'
+      ctx.fillStyle = off ? '#667' : color
+      ctx.fillText(c.tag, x + 10, y + 40)
+      ctx.font = '13px monospace'
+      ctx.fillStyle = off ? '#667' : '#bcd'
+      wrap(c.description, CARD_W - 20).slice(0, 4).forEach((ln, k) => ctx.fillText(ln, x + 10, y + 62 + k * 16))
+      if (c.footer) {
+        ctx.font = 'bold 13px monospace'
+        ctx.textAlign = 'right'
+        ctx.fillStyle = off ? '#a55' : '#fd6'
+        ctx.fillText(c.footer, x + CARD_W - 10, y + CARD_H - 10)
+      }
+    })
+    ctx.textAlign = 'center'
+  }
   return {
     burst,
-    /** Telas que não são o combate: título, linhas e opções, com a selecionada destacada. */
+    /** Telas que não são o combate: imagem, título, linhas, cartões e opções (a selecionada em destaque). */
     renderMenu(menu, selected) {
       ctx.fillStyle = '#05050f'
       ctx.fillRect(0, 0, width, height)
       ctx.textAlign = 'center'
+      let y = 70
+      // Imagem da tela (menu, cutscene), se existir: até 300 px de altura, proporção mantida.
+      const img = menu.image ? assets?.get(menu.image) : null
+      if (img) {
+        const k = Math.min(1, 300 / img.naturalHeight, (width - 80) / img.naturalWidth)
+        const w = img.naturalWidth * k
+        const h = img.naturalHeight * k
+        ctx.drawImage(img, (width - w) / 2, 20, w, h)
+        y = 20 + h + 40
+      }
       ctx.fillStyle = '#fff'
-      ctx.font = '36px monospace'
-      ctx.fillText(menu.title, width / 2, 90)
+      ctx.font = '34px monospace'
+      ctx.fillText(menu.title, width / 2, y)
+      y += 30
       ctx.font = '16px monospace'
       ctx.fillStyle = '#9ab'
-      menu.lines.forEach((t, i) => ctx.fillText(t, width / 2, 140 + i * 24))
-      const top = 140 + menu.lines.length * 24 + 30
-      // Rolagem: mostra só uma janela de opções que acompanha a selecionada.
-      const rows = Math.max(3, Math.floor((height - 60 - top) / 28))
-      const first = Math.min(Math.max(0, selected - Math.floor(rows / 2)), Math.max(0, menu.options.length - rows))
-      const shown = menu.options.slice(first, first + rows)
-      shown.forEach((o, k) => {
-        const i = first + k
+      for (const line of menu.lines) {
+        ctx.fillText(line, width / 2, y)
+        y += 22
+      }
+      y += 10
+
+      // Cartões só para mostrar (recompensa, build).
+      if (menu.cards && menu.cards.length > 0) {
+        drawCardRow(menu.cards, y, -1, false)
+        y += CARD_H + 16
+      }
+
+      const cardIdx = []
+      const plainIdx = []
+      menu.options.forEach((o, i) => (o.card ? cardIdx : plainIdx).push(i))
+      const bottom = height - 40
+
+      // Grade de cartões selecionáveis, com rolagem por linha.
+      if (cardIdx.length > 0) {
+        const plainRoom = Math.min(plainIdx.length, 4) * 26 + 6
+        const rowsFit = Math.max(1, Math.floor((bottom - plainRoom - y) / (CARD_H + 12)))
+        const totalRows = Math.ceil(cardIdx.length / CARDS_PER_ROW)
+        const selPos = cardIdx.indexOf(selected)
+        if (selPos >= 0) {
+          const selRow = Math.floor(selPos / CARDS_PER_ROW)
+          if (selRow < firstRow) firstRow = selRow
+          if (selRow >= firstRow + rowsFit) firstRow = selRow - rowsFit + 1
+        }
+        firstRow = Math.max(0, Math.min(firstRow, Math.max(0, totalRows - rowsFit)))
+        for (let r = 0; r < rowsFit; r++) {
+          const row = firstRow + r
+          const items = cardIdx.slice(row * CARDS_PER_ROW, row * CARDS_PER_ROW + CARDS_PER_ROW)
+          if (items.length === 0) break
+          drawCardRow(items.map((i) => menu.options[i].card), y, items.indexOf(selected), true, items.map((i) => menu.options[i].disabled === true))
+          y += CARD_H + 12
+        }
+        ctx.fillStyle = '#667'
+        ctx.font = '12px monospace'
+        ctx.textAlign = 'center'
+        if (firstRow > 0) ctx.fillText('▲ mais acima', width / 2, y - CARD_H - 16)
+        if (firstRow + rowsFit < totalRows) ctx.fillText('▼ mais abaixo', width / 2, y + 4)
+        y += 16
+      }
+
+      // Opções simples (Voltar, Renovar, Sair...). Sem cartões, ocupam o resto da tela com rolagem.
+      const rows = Math.max(3, Math.floor((bottom - y) / 26))
+      const sel = plainIdx.indexOf(selected)
+      const first = cardIdx.length > 0 ? 0 : Math.min(Math.max(0, (sel < 0 ? 0 : sel) - Math.floor(rows / 2)), Math.max(0, plainIdx.length - rows))
+      ctx.font = '16px monospace'
+      ctx.textAlign = 'center'
+      plainIdx.slice(first, first + rows).forEach((i, k) => {
+        const o = menu.options[i]
         ctx.fillStyle = o.disabled ? '#556' : i === selected ? '#ff6' : '#cde'
-        ctx.fillText(`${i === selected ? '> ' : '  '}${o.label}`, width / 2, top + k * 28)
+        ctx.fillText(`${i === selected ? '> ' : '  '}${o.label}`, width / 2, y + k * 26)
       })
       ctx.fillStyle = '#667'
-      if (first > 0) ctx.fillText('▲ mais acima', width / 2, top - 22)
-      if (first + rows < menu.options.length) ctx.fillText(`▼ mais abaixo (${menu.options.length - first - rows})`, width / 2, top + rows * 28)
+      ctx.font = '12px monospace'
+      if (first > 0) ctx.fillText('▲ mais acima', width / 2, y - 20)
+      if (first + rows < plainIdx.length) ctx.fillText(`▼ mais abaixo (${plainIdx.length - first - rows})`, width / 2, y + rows * 26)
       ctx.fillStyle = '#667'
-      ctx.font = '13px monospace'
-      ctx.fillText('setas: escolher   Enter: confirmar   Esc: voltar', width / 2, height - 20)
+      ctx.fillText('setas: escolher   Enter: confirmar   Esc: voltar', width / 2, height - 14)
     },
     render(view) {
       ctx.fillStyle = '#05050f'
       ctx.fillRect(0, 0, width, height)
+      const bg = assets?.get('background')
+      if (bg) ctx.drawImage(bg, 0, 0, width, height)
       drawAsteroids(view.state)
       drawEnemies(view.state)
       drawBoss(view.state)

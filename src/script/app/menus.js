@@ -8,16 +8,50 @@ import { shopListing } from '../core/shop.js'
  * título, linhas de texto e opções; cada opção traz a ação que a sessão executa. O desenho
  * (adapters) e a entrada (teclado) só consomem este modelo, então dá para testar sem navegador.
  *
+ * @typedef {Object} Card Cartão de melhoria ou nave (o renderer desenha como cartão).
+ * @property {string} title
+ * @property {string} tag Raridade, categoria e tipo ("Rara · Tiro · Modificação").
+ * @property {'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'} rarity
+ * @property {string} description
+ * @property {string} [footer] Preço, nível ou outro detalhe curto.
+ *
  * @typedef {Object} MenuOption
- * @property {string} label
+ * @property {string} label Texto simples (também serve de fallback e de rótulo nos testes).
  * @property {boolean} [disabled]
+ * @property {Card} [card] Se existir, a opção é desenhada como cartão.
  * @property {() => unknown} run
  *
  * @typedef {Object} MenuView
  * @property {string} title
  * @property {string[]} lines
  * @property {MenuOption[]} options
+ * @property {Card[]} [cards] Cartões só para mostrar (recompensa, build), sem seleção.
+ * @property {string} [image] Chave de imagem (ver `assets.json`): 'cutscene' ou 'menu'.
  */
+
+const RARITY_PT = { common: 'Comum', uncommon: 'Incomum', rare: 'Rara', epic: 'Épica', legendary: 'Lendária' }
+const CATEGORY_PT = { shot: 'Tiro', acceleration: 'Aceleração', dash: 'Impulso', help: 'Ajuda' }
+
+/**
+ * Cartão de uma melhoria de partida.
+ * @param {import('../core/config.js').BuildUpgrade} u
+ * @param {string} [footer]
+ * @returns {Card}
+ */
+export function upgradeCard(u, footer) {
+  const kind = u.group === 'modification' ? 'Modificação' : 'Atributo'
+  return { title: u.name, tag: `${RARITY_PT[u.rarity]} · ${CATEGORY_PT[u.category]} · ${kind}`, rarity: u.rarity, description: u.description, footer }
+}
+
+/**
+ * Cartão de um modelo de nave.
+ * @param {import('../core/config.js').ShipModel} md
+ * @param {string} [footer]
+ * @returns {Card}
+ */
+export function modelCard(md, footer) {
+  return { title: `Nave ${md.name}`, tag: `Modelo · ${md.baseHp} de vida`, rarity: 'rare', description: md.description, footer }
+}
 
 /** Próximo volume na sequência 0, 25, 50, 75, 100 %, voltando a 0. @param {number} v */
 export function nextVolume(v) {
@@ -44,7 +78,8 @@ export function phaseNumber(run) {
  */
 export function nodeLabel(n, phase) {
   if (n.kind !== 'combat') return NODE_NAMES[n.kind]
-  return `Fase ${phase}${n.difficulty ? ` (dificuldade ${n.difficulty})` : ''}`
+  const mode = n.arena === 'survival' ? ` · sobrevivência ${n.duration ?? 0} s` : ''
+  return `Fase ${phase}${mode}${n.difficulty ? ` (dificuldade ${n.difficulty})` : ''}`
 }
 
 /**
@@ -55,6 +90,20 @@ export function nodeLabel(n, phase) {
 export function buildMenu(s, cfg = GameConfig) {
   const catalog = cfg.upgrades.catalog
   const name = (/** @type {string} */ id) => catalog.find((u) => u.id === id)?.name ?? id
+  /** Cartão de uma melhoria pelo id, com rodapé opcional. @param {string} id @param {string} [footer] */
+  const cardById = (id, footer) => {
+    const u = catalog.find((c) => c.id === id)
+    return u ? upgradeCard(u, footer) : { title: id, tag: '', rarity: /** @type {const} */ ('common'), description: '', footer }
+  }
+  /** Cartão de um item da loja permanente (melhoria ou nave). @param {{ kind: 'upgrade' | 'model', id: string, price: number }} it */
+  const cardOf = (it) => {
+    const footer = `Preço ${it.price}`
+    if (it.kind === 'model') {
+      const md = cfg.models.find((m2) => m2.id === it.id)
+      if (md) return modelCard(md, footer)
+    }
+    return cardById(it.id, footer)
+  }
   const run = s.run
   const m = s.machine
   const back = { label: 'Voltar', run: () => m.send('back') }
@@ -63,6 +112,7 @@ export function buildMenu(s, cfg = GameConfig) {
   switch (m.screen) {
     case 'menu':
       return {
+        image: 'menu',
         title: 'ASTEROID',
         lines: [`Saldo: ${s.progress.balance}   Recorde: ${s.progress.highScore}`, ...(s.notice ? [s.notice] : [])],
         options: [
@@ -97,6 +147,7 @@ export function buildMenu(s, cfg = GameConfig) {
         options: [
           ...forSale.map((it) => ({
             label: `${it.kind === 'model' ? 'Nave ' : ''}${it.name} (${it.price})`,
+            card: cardOf(it),
             disabled: it.price > s.progress.balance,
             run: () => s.buyPermanent({ kind: it.kind, id: it.id }),
           })),
@@ -125,6 +176,7 @@ export function buildMenu(s, cfg = GameConfig) {
           '',
           'Prepare-se para decolar.',
         ],
+        image: 'cutscene',
         options: [{ label: 'Decolar', run: () => s.finishCutscene() }],
       }
     case 'reward': {
@@ -135,7 +187,8 @@ export function buildMenu(s, cfg = GameConfig) {
       if (run) lines.push(`Total: ${run.coins} moedas`)
       const kind = run?.map.nodes[run.currentNodeId]?.kind
       const title = kind === 'miniBoss' ? 'Mini chefe derrotado!' : kind === 'boss' ? 'Chefe derrotado!' : 'Fase concluída!'
-      return { title, lines, options: [{ label: 'Continuar', run: () => s.acceptReward() }] }
+      const cards = r?.kind === 'upgrade' ? [cardById(r.id, r.evolved ? 'Evoluída' : 'Nova')] : undefined
+      return { title, lines, cards, options: [{ label: 'Continuar', run: () => s.acceptReward() }] }
     }
     case 'map': {
       const options = run ? nextNodes(run.map, run.currentNodeId).map((n) => ({ label: nodeLabel(n, phaseNumber(run)), run: () => s.enterNode(n.id) })) : []
@@ -150,6 +203,7 @@ export function buildMenu(s, cfg = GameConfig) {
       return {
         title: 'Info da nave',
         lines: run && st ? [`Modelo: ${run.modelId}`, `Vida: ${run.ship.hp}/${run.ship.maxHp}`, `Velocidade máxima: ${st.maxSpeed}`, `Dano do tiro: ${st.projectileDamage}   Alcance: ${st.projectileRange}`, `Build: ${buildText()}`] : [],
+        cards: run ? run.build.slice(0, 6).map((e) => cardById(e.id, e.level > 1 ? `Nível ${e.level}` : undefined)) : undefined,
         options: [back],
       }
     }
@@ -181,7 +235,7 @@ export function buildMenu(s, cfg = GameConfig) {
         title: 'Loja da partida',
         lines: [`Moedas: ${coins}`],
         options: [
-          ...(stock?.items ?? []).map((it) => ({ label: `${name(it.id)} (${it.price})`, disabled: it.price > coins, run: () => s.buy(it.id) })),
+          ...(stock?.items ?? []).map((it) => ({ label: `${name(it.id)} (${it.price})`, card: cardById(it.id, `Preço ${it.price}`), disabled: it.price > coins, run: () => s.buy(it.id) })),
           ...(stock ? [{ label: `Renovar (${rerollCost(stock, cfg.shop)})`, disabled: rerollCost(stock, cfg.shop) > coins, run: () => s.reroll() }] : []),
           { label: 'Sair', run: () => s.leaveShop() },
         ],
@@ -194,7 +248,7 @@ export function buildMenu(s, cfg = GameConfig) {
         return {
           title: 'Tesouro abandonado',
           lines: ['Escolha uma melhoria (só dá para levar uma):'],
-          options: s.treasure.map((it, i) => ({ label: `${it.name} [${RARITY[it.rarity] ?? it.rarity}]: ${it.description}`, run: () => s.takeTreasure(i) })),
+          options: s.treasure.map((it, i) => ({ label: `${it.name} [${RARITY[it.rarity] ?? it.rarity}]: ${it.description}`, card: upgradeCard(it), run: () => s.takeTreasure(i) })),
         }
       }
       const mods = run ? run.build.map((e) => e.id).filter((id) => catalog.find((u) => u.id === id)?.group === 'modification') : []

@@ -23,7 +23,7 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v))
 
 /**
  * @param {{ ship: any, score: number, coins?: number }} state Estado de combate (ou RunState).
- * @param {{ name: string, wave: number, wavesTotal: number, boss?: boolean }} node
+ * @param {{ name: string, wave: number, wavesTotal: number, boss?: boolean, survivalLeft?: number }} node Com `survivalLeft` (sobrevivência) o HUD mostra o tempo restante no lugar da onda.
  * @returns {HudData}
  */
 export function buildHud(state, node) {
@@ -54,7 +54,7 @@ export function buildHud(state, node) {
     score: state.score,
     coins: state.coins ?? 0,
     node: node.name,
-    wave: node.boss ? '' : `Onda ${node.wave} / ${node.wavesTotal}`,
+    wave: node.boss ? '' : node.survivalLeft !== undefined ? `Sobreviva: ${Math.ceil(node.survivalLeft)} s` : `Onda ${node.wave} / ${node.wavesTotal}`,
     bars,
   }
 }

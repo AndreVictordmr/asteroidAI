@@ -9,7 +9,9 @@ import { difficultySpec } from './waves.js'
  * @property {number} layer
  * @property {NodeKind} kind
  * @property {1 | 2 | 3} [difficulty] Só nós de combate.
- * @property {number} [waves] Ondas do nó (1 a 5): combate sorteia, mini chefe e chefe têm 1.
+ * @property {number} [waves] Ondas do nó (1 a 5): combate sorteia, mini chefe e chefe têm 1 (sobrevivência também).
+ * @property {'wave' | 'survival'} [arena] Só combate; ausente vale 'wave'.
+ * @property {number} [duration] Segundos da fase, só em arena de sobrevivência.
  * @property {number[]} next Ids dos nós da camada seguinte ligados a este.
  * @typedef {Object} GameMap
  * @property {MapNode[]} nodes
@@ -58,6 +60,14 @@ export function generateMap(cfg, rng) {
     const spec = difficultySpec(level, cfg)
     node.kind = 'combat'
     node.difficulty = level
+    // Sobrevivência só da camada 2 em diante; as primeiras camadas são sempre ondas.
+    if (node.layer >= 2 && rng.next() < cfg.survival.chance) {
+      const list = cfg.survival.durationByDifficulty
+      node.arena = 'survival'
+      node.duration = list[Math.min(level, list.length) - 1]
+      node.waves = 1
+      return
+    }
     node.waves = spec.minWaves + pickIndex(spec.maxWaves - spec.minWaves + 1, rng)
   }
   /** @type {number[][]} */

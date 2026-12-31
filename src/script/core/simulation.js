@@ -3,7 +3,7 @@ import { stepShip, fireShip, stepProjectile } from './physics.js'
 import { detectCollisions, resolveCollisions } from './collision.js'
 import { stepEnemy, stepBoss } from './enemies.js'
 import { syncDrones, stepDrones, syncGuards, stepGuards, isGuard } from './drones.js'
-import { generate } from './waves.js'
+import { generate, difficultySpec, spawnAsteroid, spawnEnemy } from './waves.js'
 import { add, scale, wrap } from './vec2.js'
 import { maybeCoinDrop } from './scoring.js'
 
@@ -103,12 +103,13 @@ export function stepCombat(state, input, dt, rng, cfg = GameConfig) {
  *    `completeNode`).
  *  - `waveCleared`: a nave segue se movendo; ao fim do `waveTimer` nasce a proxima onda.
  *  - `nodeCleared` e `ended`: o estado nao muda.
- * @param {GameState & { map?: import('./map.js').GameMap, currentNodeId?: number, waveIndex?: number, wavesTotal?: number, waveTimer?: number }} state
+ *  - Sobrevivencia (no com `arena: 'survival'`): sem fim de onda por tela limpa; ver stepSurvival.
+ * @param {GameState & { map?: import('./map.js').GameMap, currentNodeId?: number, waveIndex?: number, wavesTotal?: number, waveTimer?: number, survivalTime?: number, survivalTimer?: number }} state
  * @param {ShipInput} input
  * @param {number} dt
  * @param {import('./rng.js').Rng} rng
  * @param {import('./config.js').GameConfig} [cfg]
- * @returns {{ state: typeof state, events: Array<CollisionEvent | { type: 'shot' } | { type: 'dash' } | { type: 'waveCleared', wave: number }> }}
+ * @returns {{ state: typeof state, events: Array<CollisionEvent | { type: 'shot' } | { type: 'dash' } | { type: 'waveCleared', wave: number } | { type: 'survivalEnd' }> }}
  */
 export function step(state, input, dt, rng, cfg = GameConfig) {
   if (state.phase === 'ended' || state.phase === 'nodeCleared') return { state, events: [] }
@@ -139,6 +140,9 @@ export function step(state, input, dt, rng, cfg = GameConfig) {
     return { state: next, events }
   }
 
+  const snode = state.map.nodes[state.currentNodeId ?? 0]
+  if (snode.kind === 'combat' && snode.arena === 'survival') return stepSurvival(next, snode, dt, rng, cfg, events)
+
   const empty = next.asteroids.length === 0 && next.enemies.length === 0 && !next.boss
   if (next.phase !== 'playing' || !empty) return { state: next, events }
   const node = state.map.nodes[state.currentNodeId ?? 0]
@@ -147,4 +151,67 @@ export function step(state, input, dt, rng, cfg = GameConfig) {
   if (last) return { state: { ...next, phase: 'nodeCleared' }, events }
   events.push({ type: 'waveCleared', wave: state.waveIndex ?? 0 })
   return { state: { ...next, phase: 'waveCleared', waveTimer: cfg.waves.clearDelay }, events }
+}
+
+/**
+ * Intervalo (s) entre nascimentos na sobrevivencia: encolhe com o tempo decorrido, sem passar de `minInterval`.
+ * @param {number} time Segundos decorridos.
+ * @param {number} duration Duracao da fase (s).
+ * @param {import('./config.js').GameConfig} [cfg]
+ * @returns {number}
+ */
+export function survivalInterval(time, duration, cfg = GameConfig) {
+  const s = cfg.survival
+  return Math.max(s.minInterval, s.baseInterval / (1 + (s.ramp * time) / duration))
+}
+
+/**
+ * Parte do `step` da arena de sobrevivencia. O tempo soma `dt`; ao chegar a `duration` a fase vira
+ * `nodeCleared` na hora, o campo e limpo (asteroides, inimigos e projeteis inimigos) e sai `survivalEnd`.
+ * Antes disso, quando `survivalTimer` esgota nasce um asteroide (chance `asteroidChance`) ou um inimigo
+ * da dificuldade do no, na borda e longe da nave, salvo com `maxEntities` vivos. Com `survivalTimer` 0 ao
+ * entrar no no, o primeiro nascimento ocorre no primeiro passo.
+ * @param {any} next Estado depois do combate (fase `playing`).
+ * @param {import('./map.js').MapNode} node
+ * @param {number} dt
+ * @param {import('./rng.js').Rng} rng
+ * @param {import('./config.js').GameConfig} cfg
+ * @param {any[]} events
+ * @returns {{ state: any, events: any[] }}
+ */
+function stepSurvival(next, node, dt, rng, cfg, events) {
+  if (next.phase !== 'playing') return { state: next, events }
+  const spec = difficultySpec(node.difficulty ?? 1, cfg)
+  const list = cfg.survival.durationByDifficulty
+  const duration = node.duration ?? list[Math.min(node.difficulty ?? 1, list.length) - 1]
+  const time = (next.survivalTime ?? 0) + dt
+  if (time >= duration) {
+    events.push({ type: 'survivalEnd' })
+    return {
+      state: {
+        ...next,
+        phase: 'nodeCleared',
+        survivalTime: duration,
+        asteroids: [],
+        enemies: [],
+        projectiles: next.projectiles.filter((p) => p.owner !== 'enemy'),
+      },
+      events,
+    }
+  }
+  let timer = (next.survivalTimer ?? 0) - dt
+  let { asteroids, enemies, nextId } = next
+  if (timer <= 0) {
+    if (asteroids.length + enemies.length < cfg.survival.maxEntities) {
+      if (rng.next() < cfg.survival.asteroidChance) {
+        asteroids = [...asteroids, spawnAsteroid(nextId++, next.ship.pos, spec, cfg, rng, true)]
+      } else {
+        const kinds = spec.enemyKinds
+        const kind = kinds[Math.min(kinds.length - 1, Math.floor(rng.next() * kinds.length))]
+        enemies = [...enemies, spawnEnemy(nextId++, kind, next.ship.pos, spec, cfg, rng, true)]
+      }
+    }
+    timer = survivalInterval(time, duration, cfg)
+  }
+  return { state: { ...next, asteroids, enemies, nextId, survivalTime: time, survivalTimer: timer }, events }
 }

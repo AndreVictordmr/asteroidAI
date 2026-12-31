@@ -15,3 +15,5 @@ Registro de erros do projeto. Leia antes de mexer em build, telas ou testes. Acr
 - **Gravar arquivos só com [IO.File]::WriteAllText e UTF8Encoding($false).** Set-Content e Out-File sem cuidado gravam em ANSI ou com BOM, e uma releitura como UTF-8 troca os acentos por ? de forma irreversível (aconteceu em ounce.sim.test.js).
 - **Crase em string com aspas duplas do PowerShell vira escape** (`n é quebra de linha, `t é tab). Ao gerar código com template literal do JavaScript, use here-string com aspas simples (@'...'@) e confira o resultado com 
 pm run build antes de dizer que terminou.
+- **Edição de código com muitas aspas e crases:** use a ferramenta de substituição de texto (str_replace), não strings do PowerShell. O shell recusou um comando por não conseguir analisar a mistura de aspas, e crases em aspas duplas já corromperam trechos duas vezes.
+- **Teste de propriedade que falha de vez em quando** costuma ser defeito do gerador (semente sem o cenário pedido), não do núcleo. Reproduza com seed e path fixos antes de mexer em src/.

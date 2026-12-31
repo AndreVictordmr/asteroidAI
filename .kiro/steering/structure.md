@@ -38,7 +38,10 @@ src/
       input.js           teclado
       renderer.js        Canvas 2D, HUD
       audio.js           Web Audio
-      storage.js         localStorage
+      storage.js
+      assets.js          carregador de imagens opcionais (sprites, cutscene)
+      gamepad.js, touch.js  controle e botões na tela
+      audio.js           sons e música sintetizados (Web Audio)         localStorage
 docs/
   referencias/           esboços do autor (modelo_move, modelo_sis, tipos). Não entram no build
 tests/

@@ -65,6 +65,75 @@ function spawnPosition(shipPos, cfg, rng) {
 }
 
 /**
+ * Sorteia uma posicao na borda da arena a pelo menos `minSpawnDistance` da nave (sobrevivencia).
+ * Tenta `spawnAttempts` vezes; sem sucesso, usa `spawnPosition`.
+ * @param {Vec2} shipPos
+ * @param {GameConfigType} cfg
+ * @param {import('./rng.js').Rng} rng
+ * @returns {Vec2}
+ */
+function spawnEdgePosition(shipPos, cfg, rng) {
+  const { arena } = cfg
+  const min = cfg.waves.minSpawnDistance
+  for (let i = 0; i < cfg.waves.spawnAttempts; i++) {
+    const side = Math.min(3, Math.floor(rng.next() * 4))
+    const along = rng.next()
+    const pos = [
+      { x: along * arena.width, y: 0 },
+      { x: along * arena.width, y: arena.height },
+      { x: 0, y: along * arena.height },
+      { x: arena.width, y: along * arena.height },
+    ][side]
+    const d = wrapDelta(pos, shipPos, arena)
+    if (Math.hypot(d.x, d.y) >= min) return pos
+  }
+  return spawnPosition(shipPos, cfg, rng)
+}
+
+/**
+ * Cria um asteroide grande com a velocidade da dificuldade (sorteio: posicao, velocidade, rumo).
+ * @param {number} id
+ * @param {Vec2} shipPos
+ * @param {DifficultySpec} spec
+ * @param {GameConfigType} cfg
+ * @param {import('./rng.js').Rng} rng
+ * @param {boolean} [edge] Nasce na borda da arena (sobrevivencia) em vez de em qualquer ponto.
+ * @returns {Asteroid}
+ */
+export function spawnAsteroid(id, shipPos, spec, cfg, rng, edge = false) {
+  const large = cfg.asteroids.large
+  const pos = edge ? spawnEdgePosition(shipPos, cfg, rng) : spawnPosition(shipPos, cfg, rng)
+  const speed = (large.speedMin + rng.next() * (large.speedMax - large.speedMin)) * spec.speedFactor
+  const a = rng.next() * Math.PI * 2
+  return makeAsteroid(id, 'large', pos, { x: Math.cos(a) * speed, y: Math.sin(a) * speed }, cfg)
+}
+
+/**
+ * Cria um inimigo do tipo dado (sorteio: so a posicao).
+ * @param {number} id
+ * @param {'hunter' | 'shooter'} kind
+ * @param {Vec2} shipPos
+ * @param {DifficultySpec} spec
+ * @param {GameConfigType} cfg
+ * @param {import('./rng.js').Rng} rng
+ * @param {boolean} [edge] Nasce na borda da arena (sobrevivencia).
+ * @returns {Enemy}
+ */
+export function spawnEnemy(id, kind, shipPos, spec, cfg, rng, edge = false) {
+  const c = cfg.enemies[kind]
+  const pos = edge ? spawnEdgePosition(shipPos, cfg, rng) : spawnPosition(shipPos, cfg, rng)
+  return {
+    id,
+    kind,
+    pos,
+    vel: { x: 0, y: 0 },
+    hp: c.hp,
+    // Atirador comeca com a recarga cheia para nao atirar assim que nasce.
+    fireCooldown: kind === 'shooter' ? /** @type {import('./config.js').ShooterConfig} */ (c).fireInterval : 0,
+    speedFactor: spec.speedFactor,
+  }
+}
+/**
  * Gera o conteudo de uma onda (5.1 a 5.5, 7.4, 8.1, 19.2). `waveIndex` comeca em 0.
  * - 'combat': asteroides grandes e inimigos. A quantidade base vem da dificuldade e
  *   cresce com `asteroidsPerWave` e `enemiesPerWave` por onda. So entram tipos de
@@ -94,15 +163,9 @@ export function generate(node, waveIndex, shipPos, cfg, rng, firstId = 0) {
   const wave = waveIndex + 1
 
   const asteroidCount = Math.floor(spec.asteroidCount + waveIndex * cfg.waves.asteroidsPerWave)
-  const large = cfg.asteroids.large
   /** @type {Asteroid[]} */
   const asteroids = []
-  for (let i = 0; i < asteroidCount; i++) {
-    const pos = spawnPosition(shipPos, cfg, rng)
-    const speed = (large.speedMin + rng.next() * (large.speedMax - large.speedMin)) * spec.speedFactor
-    const a = rng.next() * Math.PI * 2
-    asteroids.push(makeAsteroid(nextId++, 'large', pos, { x: Math.cos(a) * speed, y: Math.sin(a) * speed }, cfg))
-  }
+  for (let i = 0; i < asteroidCount; i++) asteroids.push(spawnAsteroid(nextId++, shipPos, spec, cfg, rng))
 
   const kinds = spec.enemyKinds.filter((k) => cfg.enemies[k].minWave <= wave)
   const enemyCount = kinds.length === 0 ? 0 : Math.floor(spec.enemyCount + waveIndex * cfg.waves.enemiesPerWave)
@@ -110,19 +173,7 @@ export function generate(node, waveIndex, shipPos, cfg, rng, firstId = 0) {
   const enemies = []
   for (let i = 0; i < enemyCount; i++) {
     const kind = kinds[Math.min(kinds.length - 1, Math.floor(rng.next() * kinds.length))]
-    const c = cfg.enemies[kind]
-    const pos = spawnPosition(shipPos, cfg, rng)
-    enemies.push({
-      id: nextId++,
-      kind,
-      pos,
-      vel: { x: 0, y: 0 },
-      hp: c.hp,
-      // Atirador comeca com a recarga cheia para nao atirar assim que nasce.
-      fireCooldown: kind === 'shooter' ? /** @type {import('./config.js').ShooterConfig} */ (c).fireInterval : 0,
-      speedFactor: spec.speedFactor,
-    })
+    enemies.push(spawnEnemy(nextId++, kind, shipPos, spec, cfg, rng))
   }
-
   return { asteroids, enemies, boss: null, nextId }
 }

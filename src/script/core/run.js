@@ -3,7 +3,7 @@ import { createRng } from './rng.js'
 import { generateMap } from './map.js'
 import { createShip, getModel } from './models.js'
 import { addOrEvolve, rollCombatReward } from './build.js'
-import { generate } from './waves.js'
+import { generate, difficultySpec, spawnAsteroid } from './waves.js'
 import { nodeCoins } from './scoring.js'
 
 /**
@@ -36,6 +36,8 @@ import { nodeCoins } from './scoring.js'
  * @property {import('./physics.js').Projectile[]} projectiles
  * @property {'playing' | 'waveCleared' | 'nodeCleared' | 'ended'} phase
  * @property {number} nextId Próximo id livre de entidade.
+ * @property {number} survivalTime Segundos decorridos na arena de sobrevivência (0 fora dela).
+ * @property {number} survivalTimer Segundos até o próximo nascimento na sobrevivência.
  */
 
 /**
@@ -68,6 +70,8 @@ export function startRun(model, seed, cfg = GameConfig) {
     projectiles: [],
     phase: 'playing',
     nextId: 0,
+    survivalTime: 0,
+    survivalTimer: 0,
   }
 }
 
@@ -110,7 +114,19 @@ export function enterNode(run, nodeId, rng, cfg = GameConfig) {
   if (node.kind === 'shop') return { ...run, currentNodeId: nodeId, screen: 'shop' }
 
   const ready = refreshShip({ ...run, currentNodeId: nodeId }, cfg)
-  const wave = generate(node, 0, ready.ship.pos, cfg, rng, run.nextId)
+  const survival = node.kind === 'combat' && node.arena === 'survival'
+  // Sobrevivência: só uns poucos asteroides iniciais; o resto nasce em fluxo contínuo (ver step).
+  /** @type {import('./waves.js').WaveSpec} */
+  let wave
+  if (!survival) {
+    wave = generate(node, 0, ready.ship.pos, cfg, rng, run.nextId)
+  } else {
+    const spec = difficultySpec(node.difficulty ?? 1, cfg)
+    let nextId = run.nextId
+    const asteroids = []
+    for (let i = 0; i < cfg.survival.initialAsteroids; i++) asteroids.push(spawnAsteroid(nextId++, ready.ship.pos, spec, cfg, rng, true))
+    wave = { asteroids, enemies: [], boss: null, nextId }
+  }
   return {
     ...ready,
     screen: 'combat',
@@ -123,7 +139,24 @@ export function enterNode(run, nodeId, rng, cfg = GameConfig) {
     projectiles: [],
     phase: 'playing',
     nextId: wave.nextId,
+    survivalTime: 0,
+    survivalTimer: 0,
   }
+}
+
+/**
+ * Segundos que faltam para o fim da arena de sobrevivência do nó atual (para o HUD).
+ * Devolve 0 se o nó atual não é de sobrevivência ou a corrida não está em combate.
+ * @param {RunState} run
+ * @param {import('./config.js').GameConfig} [cfg]
+ * @returns {number}
+ */
+export function survivalTimeLeft(run, cfg = GameConfig) {
+  const node = run.map?.nodes[run.currentNodeId]
+  if (!node || run.screen !== 'combat' || node.kind !== 'combat' || node.arena !== 'survival') return 0
+  const list = cfg.survival.durationByDifficulty
+  const duration = node.duration ?? list[Math.min(node.difficulty ?? 1, list.length) - 1]
+  return Math.max(0, duration - (run.survivalTime ?? 0))
 }
 
 /**
