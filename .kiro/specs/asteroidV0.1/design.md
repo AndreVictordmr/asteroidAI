@@ -42,29 +42,37 @@ graph TD
     end
     subgraph Aplicacao
         LP[GameLoop: passo fixo e acumulador]
-        SM[ScreenStateMachine: menu, partida, pausa, seletor, resumo, loja]
+        SM[ScreenStateMachine: menu, modelo, mapa, combate, evento, loja, pausa, resumo, loja permanente]
         SS[SaveSystem]
-        SH[ShopService]
     end
     subgraph Nucleo
-        SIM[Simulation.step]
+        SIM[Simulation.step: combate]
+        RUN[RunFlow: corrida, nos, recompensas]
+        MAP[MapGenerator]
         WG[WaveGenerator]
-        UP[UpgradeService]
+        BLD[Build: catalogo, computeStats, recompensa, loja da partida]
+        EVT[Events]
+        MOD[ShipModels]
         PW[PowerUpSystem]
         CO[CollisionSystem]
-        PH[Physics]
+        PH[Physics: stepShip com impulso]
         SC[Scoring e Currency]
+        SH[PermanentShop]
         SER[ProgressSerializer: Impressor e Analisador]
     end
     IN --> LP
     LP --> SM
     SM --> SIM
+    SM --> RUN
+    RUN --> MAP
+    RUN --> BLD
+    RUN --> EVT
+    RUN --> WG
+    BLD --> MOD
     SIM --> PH
     SIM --> CO
-    SIM --> WG
     SIM --> PW
     SIM --> SC
-    SM --> UP
     SM --> SH
     SH --> SS
     SS --> SER
@@ -79,16 +87,22 @@ graph TD
 ```mermaid
 stateDiagram-v2
     [*] --> MenuPrincipal
-    MenuPrincipal --> Partida: Jogar
-    MenuPrincipal --> Loja: Loja Permanente
+    MenuPrincipal --> EscolhaDeModelo: Jogar
+    MenuPrincipal --> LojaPermanente: Loja Permanente
     MenuPrincipal --> [*]: Sair
-    Loja --> MenuPrincipal: Voltar
-    Partida --> Pausa: tecla de pausa
-    Pausa --> Partida: Continuar
+    LojaPermanente --> MenuPrincipal: Voltar
+    EscolhaDeModelo --> Mapa: modelo escolhido
+    Mapa --> Combate: no de combate, mini chefe ou chefe
+    Mapa --> Evento: no de evento
+    Mapa --> LojaDaPartida: no de loja
+    Combate --> Pausa: tecla de pausa
+    Pausa --> Combate: Continuar
     Pausa --> MenuPrincipal: Sair para o menu
-    Partida --> SeletorDeMelhorias: onda concluída
-    SeletorDeMelhorias --> Partida: melhoria escolhida (inicia próxima onda)
-    Partida --> Resumo: Pontos_de_Vida = 0
+    Combate --> Recompensa: no concluido
+    Recompensa --> Mapa: recompensa aplicada
+    Combate --> Resumo: Pontos_de_Vida = 0 ou chefe final derrotado
+    Evento --> Mapa: opcao escolhida
+    LojaDaPartida --> Mapa: sair da loja
     Resumo --> MenuPrincipal
 ```
 
@@ -105,7 +119,9 @@ O estado de entrada (teclas) é lido no início de cada quadro e aplicado no pri
 
 - **Wrap da arena em uma única função.** Nave, projéteis, asteroides e fragmentos usam a mesma função `wrap`, que cobre 1.5, 2.5 e 3.5.
 - **Pausa como estado de tela.** Em pausa, o laço não chama `Simulation.step`. Assim posições e temporizadores permanecem inalterados (14.3) sem lógica adicional nas entidades.
-- **Dados permanentes separados do estado da partida.** `ProgressData` só muda em compras na loja e no fim da partida. O estado da partida é descartado ao terminar, o que implementa o reset de melhorias (6.6).
+- **Dados permanentes separados do estado da partida.** `ProgressData` só muda em compras na loja permanente e no fim da partida. O estado da partida (`RunState`) é descartado ao terminar, o que implementa o reset de melhorias (6.6).
+- **Estatísticas calculadas, não acumuladas.** computeStats(model, build) recalcula as estatísticas da Nave a partir do modelo e da lista de melhorias. Isso garante que nenhum atributo passe do teto (6.11, 24.5) e simplifica a remoção por evento (20.5).
+- **Mapa e corrida no núcleo.** RunFlow, MapGenerator, eventos e loja da partida são funções puras com ng injetado. Só a tela os chama.
 
 ## Components and Interfaces
 
@@ -119,8 +135,9 @@ interface Vec2 { x: number; y: number }
 // Reposiciona p na borda oposta se ultrapassar a arena. Velocidade não é alterada.
 function wrap(p: Vec2, arena: { width: number; height: number }): Vec2
 
-// Atualiza a nave por dt. Aplica rotação, propulsão, atrito e limite de velocidade.
+// Atualiza a nave por dt. Aplica rotação, propulsão, impulso, atrito e limite de velocidade.
 function stepShip(ship: Ship, input: ShipInput, cfg: ShipConfig, dt: number): Ship  // ShipConfig = { arena }; as estatísticas vêm de ship.stats
+// ShipInput = { turn: -1|0|1; thrust: boolean; fire: boolean; dash: boolean }
 ```
 
 Regras de `stepShip`:
@@ -129,7 +146,8 @@ Regras de `stepShip`:
 - Atrito: `v *= max(0, 1 - friction * dt)` quando `thrust` é falso (1.3).
 - Limite: se `|v| > maxSpeed`, `v = v / |v| * maxSpeed` (1.4).
 - Posição: `p = wrap(p + v * dt)` (1.5).
-
+- Impulso (17): `dash` com `dashTimer <= 0` e `dashCooldown <= 0` inicia o surto: `dashTimer = dashDuration`, `dashCooldown = dashCooldownTime`, `dashDir = (cos(angle), sin(angle))`. Durante o surto, `v = dashDir * (dashDistance / dashDuration)`, sem limite de `maxSpeed` e sem atrito. No fim do surto, `v` é limitada a `maxSpeed`. `dashCooldown` diminui a cada passo, em surto ou não.
+- Campos ausentes de impulso (`dashTimer`, `dashCooldown`) valem zero, para manter compatibilidade com os testes das propriedades 1 a 4.
 ### Simulation
 
 ```ts
@@ -142,11 +160,13 @@ type GameEvent =
   | { type: 'shot' }
   | { type: 'explosion'; at: Vec2; source: 'asteroid' | 'enemy' | 'boss' }
   | { type: 'shipDamaged' }
-  | { type: 'waveCleared'; wave: number; bossDefeated: boolean }
+  | { type: 'waveCleared'; wave: number }
+  | { type: 'bossDefeated'; profile: 'miniBoss' | 'boss' }
+  | { type: 'dash' }
   | { type: 'runEnded' }
 ```
 
-`step` executa, em ordem: física das entidades, disparo da nave, comportamento de inimigos e chefe, colisões, divisão de asteroides, drops de power-up, expiração de power-ups e efeitos, verificação de fim de onda e de fim de partida.
+`step` executa, em ordem: física das entidades, disparo da nave, comportamento de inimigos e chefe, colisões, divisão de asteroides, drops de power-up, expiração de power-ups e efeitos, verificação de fim de onda, de fim do nó (última onda concluída ou chefe derrotado) e de fim de partida. A passagem entre nós, as recompensas e as lojas ficam no `RunFlow`.
 
 ### CollisionSystem
 
@@ -171,16 +191,16 @@ function splitAsteroid(a: Asteroid, rng: Rng): Asteroid[]
 
 ```ts
 interface WaveGenerator {
-  generate(wave: number, shipPos: Vec2, cfg: WaveConfig, rng: Rng): WaveSpec
-  difficulty(wave: number, cfg: WaveConfig): number   // medida monotônica usada nos testes
+  generate(node: MapNode, waveIndex: number, shipPos: Vec2, cfg: WaveConfig, rng: Rng): WaveSpec
+  difficultySpec(level: 1 | 2 | 3, cfg: WaveConfig): DifficultySpec   // monotônico em level
 }
+interface DifficultySpec { enemyKinds: EnemyKind[]; asteroidCount: number; enemyCount: number; speedFactor: number; minWaves: number; maxWaves: number }
 ```
 
-- A quantidade de asteroides e inimigos e a velocidade crescem com `wave` (5.4).
-- Cada tipo de inimigo tem `minWave` e só entra em ondas maiores ou iguais (7.4).
-- Se `wave % 5 === 0`, a onda inclui um chefe (8.1).
+- A `DifficultySpec` de cada nível vem de `GameConfig` e cresce com o nível (19.1, 19.2). `maxWaves <= 5` (5.4).
+- `generate` usa a `DifficultySpec` do nó. Só gera tipos de Inimigo permitidos pelo nível (19.2).
+- Nó de mini chefe e nó de chefe geram o Chefe correspondente, com `hp` de `GameConfig` (8.1).
 - Toda entidade é gerada a distância mínima `minSpawnDistance` da nave, medida considerando o wrap (5.5).
-
 ### Inimigos e Chefe
 
 ```ts
@@ -192,24 +212,74 @@ Tipos iniciais de Inimigo:
 - **Caçador**: persegue a Nave e não atira. Dano por contato.
 - **Atirador**: mantém distância e atira na direção da Nave quando ela está dentro do alcance, respeitando a recarga (7.2).
 
-O Chefe alterna dois padrões: rajada em leque e anel de projéteis (8.2). A barra de vida do chefe é exibida pelo HUD enquanto ele está ativo (8.3). Ao morrer, a onda termina, a Moeda_Permanente adicional é concedida e o Seletor_de_Melhorias abre (8.4).
-
-### UpgradeService (Melhorias de partida)
+O Chefe alterna dois padrões: rajada em leque e anel de projéteis (8.2). Há dois perfis, `miniBoss` e `boss`, com vida e dano diferentes em `GameConfig` (8.1). A barra de vida é exibida pelo HUD enquanto o Chefe está ativo (8.3). Ao morrer, o nó é concluído e a moeda adicional é concedida. Se for o Chefe final, a partida termina com vitória (8.4).
+### Build (melhorias de partida)
 
 ```ts
-interface RunUpgrade {
+type BuildCategory = 'shot' | 'acceleration' | 'dash' | 'help'
+type HelpSub = 'drones' | 'sustain' | 'shield'   // toda Ajuda é subcategoria e modificação (22.2)
+type UpgradeType = 'attribute' | 'adjective' | 'cooldown'
+type Rarity = 'common' | 'rare' | 'epic'
+
+interface BuildUpgrade {
   id: string; name: string; description: string
-  stackable: boolean
-  apply(stats: ShipStats): ShipStats
+  category: BuildCategory; sub?: HelpSub
+  type: UpgradeType; rarity: Rarity
+  group: 'attribute' | 'modification'   // adjetivos e itens-base de subcategoria de Ajuda (drone, escudo) são 'modification'; atributos e recargas, inclusive os de modificações, são 'attribute' (6.16)
+  maxLevel: number
+  stat?: keyof ShipStats        // atributo ou recarga afetado
+  step?: number                 // variação do stat por nível (negativa para tempos)
+  trait?: keyof ShipStats       // modificação: estatística de comportamento que passa de 0 para o valor inicial
+  requires?: string             // id da modificação exigida (ex.: 'bounce' para rebatidas, 'shieldBlast' para dano do escudo, 'drones' para número de drones)
 }
-function rollOptions(pool: RunUpgrade[], count: 3, rng: Rng): RunUpgrade[]  // min(3, pool.length) opções distintas
-function applyUpgrade(run: RunState, upgrade: RunUpgrade): RunState
+interface BuildEntry { id: string; level: number }
+
+// Categorias ativas: as três base (shot, acceleration, dash) e cada subcategoria de Ajuda cuja modificação está instalada (22.11)
+function activeCategories(build: BuildEntry[], catalog: BuildUpgrade[]): (BuildCategory | HelpSub)[]
+
+function computeStats(model: ShipModel, build: BuildEntry[], catalog: BuildUpgrade[]): ShipStats
+function isComplete(model: ShipModel, build: BuildEntry[], u: BuildUpgrade, catalog: BuildUpgrade[]): boolean
+function addOrEvolve(build: BuildEntry[], id: string, catalog: BuildUpgrade[]): BuildEntry[]
+function removeUpgrade(build: BuildEntry[], id: string): BuildEntry[]
 ```
 
-Catálogo inicial (oito itens, cobrindo os eixos exigidos em 6.3): dano do projétil, cadência de disparo, Pontos_de_Vida máximos, velocidade da nave, projéteis por disparo, atravessamento de projéteis, velocidade do projétil e alcance do projétil.
+- `computeStats` parte de `model.baseStats`, soma `level * step` de cada entrada e limita cada atributo a `model.limits` (6.11, 24.5).
+- Um adjetivo define o valor inicial de um comportamento. Exemplo: `bounce` leva `projectileBounces` de 0 a 1. A melhoria de atributo `bounceCount` (com `requires: 'bounce'`) soma rebatidas por nível (6.15). O mesmo vale para o impulso com dano no fim (`dashEndDamage`, `dashEndRadius`) e para o escudo que causa dano (`shieldBlast`). A modificação não muda, o valor dela sobe (22.12).
+- `isComplete` é verdadeiro se `level == maxLevel` ou se o atributo já está no limite do modelo (6.12).
+- `addOrEvolve` soma um nível a uma Melhoria_de_Atributo existente ou insere o item no nível 1. Para uma Modificação já instalada, devolve a build sem mudança. Só `applyEventOption` remove ou troca Modificações (6.5, 6.17).
+- `removeUpgrade` só é chamado por evento de remoção (20.5).
+- Catálogo inicial: pelo menos oito itens, com ao menos um em cada categoria (6.3), pelo menos um adjetivo de comportamento (6.8) e as subcategorias de Ajuda `drones`, `sustain` e `shield` (22.2, 22.6).
+- Escudo (subcategoria `shield` de Ajuda): ativado pelo impacto. Se `shieldRechargeTime > 0` e `shieldCooldown == 0`, o dano que atingiria a Nave é absorvido, `shieldCooldown = shieldRechargeTime` e os adjetivos agem: `shieldReflect` devolve o Projétil inimigo com a direção invertida, e `shieldBlastDamage` causa dano aos inimigos e asteroides dentro de `shieldBlastRadius`. Durante a recarga o dano é aplicado normalmente (22.6 a 22.10). Não confundir com o power-up temporário `shield`.
+- Drones: entidade `Drone` que segue a Nave e atira em alvos no alcance, com recarga própria (22.5). O número de drones é o nível da melhoria.
 
-Melhorias acumuláveis somam o efeito a cada seleção (6.4). Melhorias não acumuláveis saem do conjunto sorteável depois de escolhidas, por isso o conjunto pode ter menos de três opções (6.5).
+### Recompensa de combate
 
+```ts
+type CombatReward = { kind: 'upgrade'; id: string; evolved: boolean } | { kind: 'coins'; amount: number }
+function rollCombatReward(run: RunState, difficulty: 1|2|3, unlocked: string[], catalog: BuildUpgrade[], cfg: RewardConfig, rng: Rng): CombatReward
+```
+
+Algoritmo (23): sorteia o grupo (`attribute` com peso `attributeWeight`, `modification` com o peso restante, ambos em `GameConfig`) e depois uma categoria ativa (`activeCategories`). Grupo `attribute`: se a build já tem Melhoria_de_Atributo da categoria, sorteia uma delas. Se estiver completa, devolve `coins`. Se não, devolve `upgrade` com `evolved: true`. Se a build não tem nenhuma, sorteia uma liberada da categoria pela Raridade (probabilidades por dificuldade em `GameConfig`) e devolve `upgrade` com `evolved: false`. Grupo `modification`: sorteia uma Modificação liberada da categoria que a build ainda não tem, e devolve `upgrade` com `evolved: false`. Nunca evolui nem troca uma Modificação instalada. Itens com `requires` só entram se o requisito estiver na build. Se não há candidato, devolve `coins`.
+
+### Loja da partida e eventos
+
+```ts
+interface Stock { items: { id: string; price: number }[]; rerolls: number }   // até 6 itens (21.5)
+function rollStock(run: RunState, unlocked: string[], catalog: BuildUpgrade[], cfg: ShopConfig, rng: Rng): Stock
+function buyFromStock(run: RunState, stock: Stock, id: string, catalog: BuildUpgrade[]): { run: RunState; stock: Stock } | { error: 'insufficientFunds' | 'notInStock' }
+function rerollCost(stock: Stock, cfg: ShopConfig): number   // base + passo * rerolls
+function reroll(run: RunState, stock: Stock, unlocked: string[], catalog: BuildUpgrade[], cfg: ShopConfig, rng: Rng): { run: RunState; stock: Stock } | { error: 'insufficientFunds' }
+
+interface EventOption { label: string; effect: EventEffect }
+type EventEffect = { kind: 'grant'; category: BuildCategory } | { kind: 'grantId'; id: string } | { kind: 'remove' } | { kind: 'swapMod' } | { kind: 'coins'; amount: number } | { kind: 'heal'; amount: number }
+interface EventDef { id: string; title: string; description: string; options: EventOption[] }   // 2 ou 3 opções (20.2)
+function rollEvent(catalog: EventDef[], rng: Rng): EventDef | null   // null se vazio (20.4)
+function applyEventOption(run: RunState, opt: EventOption, choice: { removeId?: string }, unlocked: string[], catalog: BuildUpgrade[], rng: Rng): RunState
+```
+
+- O preço vem da Raridade (`priceByRarity`). Itens do estoque são distintos e liberados.
+- O custo de renovação é pago pelo Jogador e soma `rerollStep` por renovação anterior. O passo pode ser zero em `GameConfig`.
+- O catálogo de eventos é dado de configuração. Vazio, o nó de evento é passagem sem efeito (20.3, 20.4). Só os efeitos `remove` e `swapMod` mudam Modificações instaladas, e só em eventos (20.5, 6.17). A loja da partida (`rollStock`) não oferece Modificação já instalada (21.6).
 ### PowerUpSystem
 
 ```ts
@@ -222,29 +292,71 @@ function tickPowerUps(state: GameState, dt: number): GameState   // expira itens
 - `shield` e `rapidFire` são efeitos temporizados. `heal` é instantâneo e limitado aos Pontos_de_Vida máximos.
 - O tempo restante dos efeitos ativos vai para o HUD (9.3).
 
+### MapGenerator
+
+```ts
+type NodeKind = 'combat' | 'event' | 'shop' | 'miniBoss' | 'boss'
+interface MapNode { id: number; layer: number; kind: NodeKind; difficulty?: 1 | 2 | 3; waves?: number; next: number[] }
+interface GameMap { nodes: MapNode[]; startId: number; bossId: number }
+
+function generateMap(cfg: MapConfig, rng: Rng): GameMap
+function nextNodes(map: GameMap, currentId: number): MapNode[]
+```
+
+- O mapa é em camadas, no formato de losango do desenho: `cfg.layerWidths` (por exemplo `[1, 2, 3, 2, 3, 2, 1]`). A primeira camada tem o nó inicial. A última tem só o Nó_de_Chefe.
+- Toda rota cruza cada camada uma vez. Por isso `cfg.shopLayer` é uma camada só de lojas e `cfg.miniBossLayer` é uma camada só de mini chefes. Assim toda rota tem loja e mini chefe (18.3). As demais camadas sorteiam `combat` ou `event` por pesos em `GameConfig`.
+- Nós de combate recebem `difficulty` e `waves` (1 a 5) dentro dos limites da `DifficultySpec`.
+- Ligações: cada nó liga a um ou dois nós da camada seguinte, e todo nó da camada seguinte recebe pelo menos uma entrada. Isso garante o caminho do início ao chefe (18.4).
+- O mapa depende só de `cfg` e do `rng` com semente (18.5).
+
+### ShipModels
+
+```ts
+interface StatLimit { min?: number; max?: number }
+interface ShipModel {
+  id: string; name: string; description: string
+  baseStats: ShipStats; baseHp: number
+  limits: Partial<Record<keyof ShipStats, StatLimit>>   // Teto_de_Atributo
+  price: number                                          // 0 para o modelo padrão
+}
+```
+
+- Três modelos em `GameConfig` (24.1). O `standard` usa os valores neutros do jogo e é liberado por padrão. Os outros dois têm pelo menos um valor melhor e um pior que o `standard` (24.3).
+- `computeStats` e a criação da Nave usam sempre o modelo escolhido (24.2, 24.5).
+
+### RunFlow (corrida)
+
+```ts
+function startRun(model: ShipModel, seed: number, cfg: GameConfig): RunState
+function enterNode(run: RunState, nodeId: number, rng: Rng): RunState        // só para nós ligados ao atual (18.2)
+function completeNode(run: RunState, rng: Rng, progress: ProgressData, cfg: GameConfig): { run: RunState; reward: CombatReward | null }
+function finishRun(progress: ProgressData, run: RunState, victory: boolean): { progress: ProgressData; summary: RunSummary }
+```
+
+`completeNode` soma a moeda do nó (por dificuldade), sorteia a `CombatReward` nos nós de combate e de mini chefe e marca o nó como concluído. O nó de chefe termina a partida com vitória.
+
 ### Scoring e Currency
 
 ```ts
 function pointsFor(kind: ScorableKind, cfg: ScoreConfig): number
-function runCurrency(wave: number, score: number, bonuses: ProgressBonuses, cfg: CurrencyConfig): number
-function finishRun(progress: ProgressData, wave: number, score: number, cfg: CurrencyConfig): { progress: ProgressData; earned: number; newRecord: boolean }
+function nodeCoins(difficulty: 1 | 2 | 3 | 'miniBoss' | 'boss', cfg: CurrencyConfig): number   // fonte principal (10.2)
+function maybeCoinDrop(kind: ScorableKind, cfg: CurrencyConfig, rng: Rng): number              // fonte secundária (10.1)
 ```
 
-`runCurrency` é não negativa e não decrescente em `wave` e em `score`. O bônus de ganho de moeda vem da Melhoria_Permanente correspondente (11.6).
-
-### ShopService (Loja permanente)
+`nodeCoins` é não negativa e não decrescente na dificuldade (19.3). `maybeCoinDrop` devolve 0 ou a quantidade configurada para o tipo.
+### PermanentShop (Loja permanente)
 
 ```ts
 type PurchaseResult =
   | { ok: true; progress: ProgressData }
-  | { ok: false; reason: 'insufficientFunds' | 'maxLevel' | 'unknownUpgrade' }
+  | { ok: false; reason: 'insufficientFunds' | 'alreadyUnlocked' | 'unknownItem' }
 
-function purchase(progress: ProgressData, upgradeId: string, catalog: PermanentUpgrade[]): PurchaseResult
-function cost(upgrade: PermanentUpgrade, level: number): number
+type ShopItemRef = { kind: 'upgrade'; id: string } | { kind: 'model'; id: string }
+function purchase(progress: ProgressData, item: ShopItemRef, upgrades: BuildUpgrade[], models: ShipModel[]): PurchaseResult
+function priceOf(item: ShopItemRef, upgrades: BuildUpgrade[], models: ShipModel[]): number | null
 ```
 
-Catálogo inicial (4 itens): Pontos_de_Vida iniciais, dano base, velocidade da nave e ganho de Moeda_Permanente. Cada um tem nível máximo e custo crescente por nível. Em compra recusada, o estado não muda e a mensagem de erro é exibida (11.3, 11.4). Após compra bem-sucedida, o `SaveSystem` grava o progresso (11.5).
-
+A loja libera Melhorias_de_Partida e Modelos_de_Nave. Ela não concede melhorias de atributo (11.7). O conjunto liberado por padrão (11.6, 24.1) vem de `GameConfig`. Em compra recusada, o estado não muda e a mensagem de erro é exibida (11.3, 11.4). Após compra bem-sucedida, o `SaveSystem` grava o progresso (11.5).
 ### Serialização (Impressor e Analisador)
 
 ```ts
@@ -301,6 +413,8 @@ interface Ship {
   hp: number; maxHp: number
   invulnerableFor: number        // segundos restantes
   fireCooldown: number           // segundos restantes
+  dashTimer: number; dashCooldown: number; dashDir: Vec2
+  shieldCooldown: number         // segundos restantes; 0 = escudo pronto (se shieldRechargeTime > 0)
   effects: ActiveEffect[]
   stats: ShipStats
 }
@@ -309,55 +423,77 @@ interface ShipStats {
   maxSpeed: number; accel: number; angularSpeed: number; friction: number
   projectileDamage: number; fireInterval: number; projectileCount: number
   piercing: number; projectileSpeed: number; projectileRange: number
+  projectileBounces: number                  // 0 sem o adjetivo de rebatida
+  dashDistance: number; dashDuration: number; dashCooldownTime: number
+  dashEndDamage: number; dashEndRadius: number   // 0 sem a modificação de dano no fim do impulso
+  droneCount: number
+  shieldRechargeTime: number                 // 0 sem escudo; tempo de recarga após absorver um impacto
+  shieldReflect: number                      // 0 ou 1: adjetivo refletor
+  shieldBlastDamage: number                  // 0 sem o adjetivo de dano; dano em área no impacto
+  shieldBlastRadius: number
 }
 
-interface Projectile { pos: Vec2; vel: Vec2; damage: number; traveled: number; range: number; piercingLeft: number; owner: 'ship' | 'enemy' }
+interface Projectile { pos: Vec2; vel: Vec2; damage: number; traveled: number; range: number; piercingLeft: number; bouncesLeft: number; owner: 'ship' | 'enemy' | 'drone' }
 
 type AsteroidSize = 'large' | 'medium' | 'small'
 interface Asteroid { pos: Vec2; vel: Vec2; size: AsteroidSize; hp: number; radius: number }
 
 interface Enemy { id: number; kind: 'hunter' | 'shooter'; pos: Vec2; vel: Vec2; hp: number; fireCooldown: number }
-interface Boss { pos: Vec2; vel: Vec2; hp: number; maxHp: number; pattern: 0 | 1; patternTimer: number }
+interface Boss { profile: 'miniBoss' | 'boss'; pos: Vec2; vel: Vec2; hp: number; maxHp: number; pattern: 0 | 1; patternTimer: number }
+interface Drone { pos: Vec2; fireCooldown: number }
 
 interface PowerUp { kind: PowerUpKind; pos: Vec2; age: number }       // some em 10 s
 interface ActiveEffect { kind: PowerUpKind; remaining: number }
 
 interface RunState {
-  wave: number; score: number
-  chosenUpgrades: { id: string; count: number }[]
+  seed: number
+  modelId: string
+  map: GameMap
+  currentNodeId: number
+  completedNodeIds: number[]
+  screen: 'map' | 'combat' | 'event' | 'shop' | 'ended'
+  victory: boolean
+  coins: number
+  score: number
+  build: BuildEntry[]
+  // combate (preenchido quando screen === 'combat')
+  waveIndex: number; wavesTotal: number
   ship: Ship
-  asteroids: Asteroid[]; enemies: Enemy[]; boss: Boss | null
+  asteroids: Asteroid[]; enemies: Enemy[]; boss: Boss | null; drones: Drone[]
   projectiles: Projectile[]; powerUps: PowerUp[]
-  phase: 'playing' | 'waveCleared' | 'ended'
+  phase: 'playing' | 'waveCleared' | 'nodeCleared' | 'ended'
 }
 
 interface ProgressData {
-  version: 1
-  currency: number                                   // inteiro >= 0
-  upgradeLevels: Record<string, number>              // id -> nível (0..máximo)
-  highScore: number                                  // inteiro >= 0
+  version: 2
+  balance: number                       // Saldo, inteiro >= 0
+  unlockedUpgrades: string[]            // ids de BuildUpgrade liberados, sem repetição
+  unlockedModels: string[]              // ids de ShipModel liberados, sem repetição
+  highScore: number                     // inteiro >= 0
 }
 
-interface RunSummary { wave: number; score: number; earned: number; newRecord: boolean }
+interface RunSummary { nodesCompleted: number; score: number; coinsLeft: number; victory: boolean; newRecord: boolean }
 ```
 
 Exemplo do JSON de salvamento (valor da chave `asteroid.progress`):
 
 ```json
 {
-  "version": 1,
-  "currency": 120,
-  "upgradeLevels": { "startHp": 2, "baseDamage": 1, "shipSpeed": 0, "currencyGain": 1 },
+  "version": 2,
+  "balance": 120,
+  "unlockedUpgrades": ["shotDamage", "dashDistance"],
+  "unlockedModels": ["standard"],
   "highScore": 5400
 }
 ```
 
 Invariantes do modelo:
 - `0 <= ship.hp <= ship.maxHp`.
-- `|ship.vel| <= ship.stats.maxSpeed`.
+- `|ship.vel| <= ship.stats.maxSpeed`, exceto durante o surto do Impulso.
 - Posições de todas as entidades ficam dentro da arena após cada passo.
-- `currency`, `highScore` e níveis são inteiros não negativos, e cada nível não excede o máximo do catálogo.
-
+- Cada atributo de `ship.stats` respeita `model.limits`.
+- `balance`, `highScore` e `coins` são inteiros não negativos. Os ids em `unlockedUpgrades` e `unlockedModels` existem nos catálogos e `standard` está sempre liberado.
+- `currentNodeId` é o nó inicial ou um nó ligado a um nó concluído.
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
@@ -422,9 +558,9 @@ Os critérios de wrap (1.5, 2.5, 3.5) usam a mesma função e viram uma propried
 
 ### Property 10: Pontos de vida iniciais
 
-*For any* configuração base e níveis de Melhorias_Permanentes, os Pontos_de_Vida da nave ao iniciar a partida devem ser iguais à base mais o bônus dos níveis comprados.
+*For any* modelo de nave, os Pontos_de_Vida da nave ao iniciar a partida devem ser iguais a `baseHp` do modelo e `hp == maxHp`.
 
-**Validates: Requirements 4.1**
+**Validates: Requirements 4.1, 24.2**
 
 ### Property 11: Dano e invulnerabilidade
 
@@ -440,9 +576,9 @@ Os critérios de wrap (1.5, 2.5, 3.5) usam a mesma função e viram uma propried
 
 ### Property 13: Dificuldade crescente
 
-*For any* par de ondas `a < b`, `difficulty(b)` deve ser maior ou igual a `difficulty(a)`, e deve ser estritamente maior para uma sequência suficientemente longa de ondas.
+*For any* par de níveis `a < b`, a `DifficultySpec` de `b` deve ter quantidade de asteroides, quantidade de inimigos e fator de velocidade maiores ou iguais aos de `a`, e o conjunto de tipos de inimigo de `a` deve estar contido no de `b`. O número máximo de ondas de qualquer nível não passa de cinco.
 
-**Validates: Requirements 5.4**
+**Validates: Requirements 5.4, 19.2**
 
 ### Property 14: Distância mínima de spawn
 
@@ -450,29 +586,29 @@ Os critérios de wrap (1.5, 2.5, 3.5) usam a mesma função e viram uma propried
 
 **Validates: Requirements 5.5**
 
-### Property 15: Opções do seletor de melhorias
+### Property 15: Estoque da loja da partida
 
-*For any* conjunto de melhorias disponíveis, `rollOptions` deve retornar `min(3, n)` opções, todas distintas e todas pertencentes ao conjunto.
+*For any* conjunto de melhorias liberadas e build, `rollStock` deve retornar no máximo seis itens, todos distintos, todos liberados e todos com preço igual ao da sua Raridade. Itens com `requires` só aparecem se a modificação exigida está na build. Nenhuma Modificação já instalada aparece.
 
-**Validates: Requirements 6.1, 6.5**
+**Validates: Requirements 21.1, 21.5, 21.6**
 
-### Property 16: Aplicação e acúmulo de melhorias
+### Property 16: Estatísticas calculadas e teto
 
-*For any* estatística da nave e melhoria acumulável aplicada `k` vezes, o efeito resultante deve ser igual à soma de `k` efeitos individuais.
+*For any* modelo e build, `computeStats` deve ser igual a `baseStats` mais a soma de `level * step` de cada entrada, limitada a `model.limits`. Aplicar a mesma melhoria `k` vezes deve somar `k` vezes o seu `step` até o limite, e nenhum atributo deve passar do limite.
 
-**Validates: Requirements 6.2, 6.4**
+**Validates: Requirements 6.4, 6.11, 6.12, 24.5**
 
-### Property 17: Reset de melhorias entre partidas
+### Property 17: Reset da build entre partidas
 
-*For any* estado de progresso e conjunto de melhorias escolhidas na partida anterior, uma nova partida deve iniciar sem nenhuma Melhoria_de_Partida e com estatísticas iguais às de uma partida criada do zero.
+*For any* build da partida anterior, uma nova partida do mesmo modelo deve iniciar com build vazia, moeda zero e estatísticas iguais às de uma partida criada do zero.
 
 **Validates: Requirements 6.6**
 
-### Property 18: Formatação de opções, loja, resumo e HUD
+### Property 18: Formatação de melhorias, loja, resumo e HUD
 
-*For any* melhoria de partida, melhoria permanente com nível, resumo de partida ou estado de partida, o texto ou modelo formatado deve conter todos os campos exigidos: nome e descrição da melhoria (6.7), nome, descrição, custo e nível da melhoria permanente (11.1), onda, pontuação e moeda do resumo (10.3), e pontuação, vida, onda e melhorias ativas do HUD (13.1).
+*For any* melhoria de partida, item da loja permanente, resumo de partida ou estado de combate, o texto ou modelo formatado deve conter todos os campos exigidos: nome, categoria, raridade e descrição da melhoria (6.7), nome, descrição, categoria, raridade, custo e se está liberada (11.1), nós concluídos, pontuação e moeda do resumo (10.4), e pontuação, vida, onda atual e total, moeda e melhorias ativas do HUD (5.6, 13.1).
 
-**Validates: Requirements 6.7, 10.3, 11.1, 13.1**
+**Validates: Requirements 5.6, 6.7, 10.4, 11.1, 13.1**
 
 ### Property 19: Disparo de inimigo
 
@@ -480,11 +616,11 @@ Os critérios de wrap (1.5, 2.5, 3.5) usam a mesma função e viram uma propried
 
 **Validates: Requirements 7.2**
 
-### Property 20: Composição da onda por tipo e por chefe
+### Property 20: Composição do nó
 
-*For any* número de onda, nenhum tipo de inimigo deve aparecer antes da sua onda mínima, e a onda deve conter um chefe se e somente se o número da onda é múltiplo de cinco.
+*For any* nó de combate, os tipos de inimigo gerados devem pertencer aos permitidos pela sua dificuldade e o número de ondas deve estar entre um e cinco. Um nó de mini chefe ou de chefe deve gerar exatamente um Chefe do perfil correspondente. Nós de combate não geram Chefe.
 
-**Validates: Requirements 7.4, 8.1**
+**Validates: Requirements 5.4, 7.4, 8.1, 19.2**
 
 ### Property 21: Drop de power-up
 
@@ -504,27 +640,27 @@ Os critérios de wrap (1.5, 2.5, 3.5) usam a mesma função e viram uma propried
 
 **Validates: Requirements 9.4, 9.5**
 
-### Property 24: Cálculo de Moeda_Permanente
+### Property 24: Moeda por nó e por drop
 
-*For any* onda e pontuação não negativas, `runCurrency` deve ser não negativa e não decrescente em cada argumento, mantendo o outro fixo.
+*For any* dificuldade, `nodeCoins` deve ser não negativa e não decrescente na dificuldade. *For any* tipo e valor sorteado `r`, `maybeCoinDrop` deve devolver a quantidade configurada se e somente se `r < p` do tipo, e zero nos demais casos.
 
-**Validates: Requirements 10.1**
+**Validates: Requirements 10.1, 10.2, 19.3**
 
 ### Property 25: Saldo e recorde ao fim da partida
 
-*For any* Dados_de_Progresso e resultado de partida, o novo saldo deve ser igual ao saldo anterior mais a moeda ganha, o novo recorde deve ser o máximo entre o anterior e a pontuação, e `newRecord` deve ser verdadeiro se e somente se a pontuação supera o recorde anterior.
+*For any* Dados_de_Progresso e partida terminada, o novo saldo deve ser igual ao saldo anterior mais a moeda que sobrou, o novo recorde deve ser o máximo entre o anterior e a pontuação, e `newRecord` deve ser verdadeiro se e somente se a pontuação supera o recorde anterior.
 
-**Validates: Requirements 10.2, 10.4**
+**Validates: Requirements 10.3, 10.5**
 
-### Property 26: Compra bem-sucedida
+### Property 26: Compra bem-sucedida na loja permanente
 
-*For any* Dados_de_Progresso, melhoria abaixo do nível máximo e saldo maior ou igual ao custo, `purchase` deve retornar sucesso com saldo reduzido exatamente pelo custo e nível aumentado em um.
+*For any* Dados_de_Progresso, item ainda não liberado (melhoria ou modelo) e saldo maior ou igual ao preço, `purchase` deve retornar sucesso com saldo reduzido exatamente pelo preço e o item presente na lista de liberados.
 
-**Validates: Requirements 11.2**
+**Validates: Requirements 11.2, 11.8**
 
-### Property 27: Compra recusada
+### Property 27: Compra recusada na loja permanente
 
-*For any* Dados_de_Progresso e melhoria cujo custo supera o saldo ou que já está no nível máximo, `purchase` deve retornar erro com o motivo correspondente e os Dados_de_Progresso devem permanecer idênticos.
+*For any* Dados_de_Progresso e item cujo preço supera o saldo ou que já está liberado, `purchase` deve retornar erro com o motivo correspondente e os Dados_de_Progresso devem permanecer idênticos.
 
 **Validates: Requirements 11.3, 11.4**
 
@@ -558,6 +694,60 @@ Os critérios de wrap (1.5, 2.5, 3.5) usam a mesma função e viram uma propried
 
 **Validates: Requirements 16.3**
 
+### Property 33: Impulso
+
+*For any* nave parada ou em movimento, ângulo e `dt`, um comando de impulso com recarga zerada deve deslocar a nave, ao longo do surto e sem contar o wrap, por uma distância igual a `dashDistance` na direção apontada no início. Com `dashCooldown > 0` ou surto em andamento, o comando deve ser ignorado. Ao fim do surto, o módulo da velocidade deve ser menor ou igual a `maxSpeed`.
+
+**Validates: Requirements 17.1, 17.2, 17.3**
+
+### Property 34: Mapa
+
+*For any* semente, o mapa deve ter um nó inicial e um único Nó_de_Chefe na última camada, existir caminho do início ao chefe, e toda rota do início ao chefe deve passar por pelo menos um Nó_de_Loja e um Nó_de_Mini_Chefe. Todo nó de combate deve ter de um a cinco ondas. Duas gerações com a mesma semente devem produzir mapas idênticos.
+
+**Validates: Requirements 18.1, 18.3, 18.4, 18.5, 19.1, 5.4**
+
+### Property 35: Escolha de rota
+
+*For any* mapa e nó atual, `nextNodes` deve retornar somente nós ligados ao atual, e `enterNode` com um nó não ligado deve ser recusado sem alterar o estado.
+
+**Validates: Requirements 18.2**
+
+### Property 36: Recompensa de combate
+
+*For any* build, grupo e categoria sorteados e dificuldade: no grupo `attribute`, se a build tem Melhoria_de_Atributo da categoria e ela não está completa, a recompensa deve ser a evolução dela (nível + 1, demais entradas iguais). Se está completa, deve ser moeda. Se a build não tem nenhuma, deve ser uma liberada dessa categoria, com os requisitos satisfeitos. No grupo `modification`, a recompensa deve ser uma Modificação liberada da categoria que a build ainda não tem, ou moeda se não houver. A recompensa nunca deve alterar nem remover outra melhoria instalada. A categoria sorteada para o grupo `attribute` pertence a `activeCategories`, e uma Melhoria_de_Atributo com `requires` só é concedida se a modificação exigida está instalada, e então só o valor dela sobe, sem trocá-la. *For any* grande número de sorteios, a frequência do grupo `attribute` deve tender a `attributeWeight`.
+
+**Validates: Requirements 6.5, 6.17, 23.1 a 23.6**
+
+### Property 37: Compra e renovação na loja da partida
+
+*For any* run, estoque e item do estoque: se a moeda é maior ou igual ao preço, a compra deve deduzir exatamente o preço e aplicar a melhoria. Caso contrário, o estado deve permanecer idêntico. A renovação deve custar `rerollCost`, deduzir esse valor e gerar um estoque com no máximo seis itens. Sair da loja não deve alterar a moeda.
+
+**Validates: Requirements 21.2, 21.3, 21.4, 21.5, 21.6**
+
+### Property 38: Eventos
+
+*For any* evento do catálogo, o número de opções deve ser dois ou três. Aplicar uma opção não deve alterar a moeda quando o efeito não for de moeda. Somente os efeitos `remove` e `swapMod` devem alterar Modificações instaladas, e só a Modificação escolhida. Com catálogo vazio, `rollEvent` deve retornar nulo e o estado deve permanecer idêntico.
+
+**Validates: Requirements 20.1, 20.2, 20.4, 20.5, 6.5**
+
+### Property 39: Modelos de nave
+
+*For any* modelo do catálogo diferente do padrão, existe pelo menos um atributo melhor e pelo menos um pior que no modelo padrão. O modelo padrão tem o menor preço (zero) e está sempre liberado. *For any* modelo e build, `computeStats` respeita `model.limits`.
+
+**Validates: Requirements 24.1, 24.3, 24.5**
+
+### Property 41: Escudo de impacto
+
+*For any* nave com `shieldRechargeTime > 0` e impacto de perigo: se `shieldCooldown == 0`, os Pontos_de_Vida não mudam e `shieldCooldown` passa a `shieldRechargeTime`. Se `shieldCooldown > 0`, o dano é aplicado normalmente. Com `shieldReflect`, o projétil inimigo atingido é substituído por um projétil da nave com direção invertida. Com `shieldBlastDamage > 0`, todo alvo dentro do raio perde esse dano. A recarga nunca fica negativa.
+
+**Validates: Requirements 22.6, 22.7, 22.8, 22.9, 22.10**
+
+### Property 40: Drones
+
+*For any* nave com `droneCount = n`, a simulação deve manter exatamente `n` drones. Cada drone só dispara se a recarga terminou e há alvo no alcance.
+
+**Validates: Requirements 22.5**
+
 ## Error Handling
 
 | Situação | Tratamento |
@@ -567,11 +757,13 @@ Os critérios de wrap (1.5, 2.5, 3.5) usam a mesma função e viram uma propried
 | JSON com campo ausente ou fora do intervalo | `parseProgress` retorna `ParseError` com o nome do campo (12.8). |
 | Falha ao gravar o progresso (cota cheia, `localStorage` indisponível) | `save` lança erro. A interface mostra um aviso e mantém os dados em memória para nova tentativa. O jogo continua. |
 | Gravação interrompida | Não se aplica: `localStorage.setItem` é atômico por chave. |
-| Compra sem saldo ou em nível máximo | `purchase` retorna erro tipado. A loja exibe mensagem e não altera o estado (11.3, 11.4). |
-| Identificador de melhoria desconhecido nos dados salvos | `parseProgress` retorna erro no campo `upgradeLevels`. Tratado como dado inválido. |
+| Compra sem saldo ou de item já liberado (loja permanente), ou sem moeda (loja da partida) | A compra retorna erro tipado, o estado não muda e a loja exibe a mensagem (11.3, 11.4, 21.3). |
+| Identificador de melhoria ou modelo desconhecido nos dados salvos | `parseProgress` retorna erro no campo `unlockedUpgrades` ou `unlockedModels`. Tratado como dado inválido. |
+| Catálogo de eventos vazio | ollEvent retorna nulo e o nó de evento é só uma passagem (20.4). |
+| Dados salvos na versão 1 | parseProgress retorna erro no campo ersion. Tratado como dado inválido, com cópia de segurança. |
 | Falha ao carregar áudio | O jogo continua sem som e registra o erro. Áudio não é requisito para jogar. |
 | Quadro muito longo (aba em segundo plano, janela arrastada) | O acumulador é limitado a um máximo por quadro. Isso evita centenas de passos seguidos e mantém a simulação dependente do tempo real decorrido sem travar (16.3). |
-| Menos de três melhorias disponíveis | O seletor mostra as restantes. Se não houver nenhuma, a próxima onda inicia direto (6.5). |
+| Nenhuma melhoria elegível para a recompensa de combate | A recompensa vira moeda (23.3). |
 | Entrada de tecla simultânea de conflito (esquerda e direita) | Os efeitos se anulam e a rotação é zero. |
 
 ## Testing Strategy
@@ -591,14 +783,14 @@ A propriedade de testes baseados em propriedades é adequada aqui porque o núcl
 - Cada teste inclui um comentário de rastreabilidade no formato: `Feature: asteroidV0.1, Property N: <texto da propriedade>`.
 - Geradores (arbitraries) próprios para `Ship`, `Asteroid`, `RunState`, `ProgressData` válidos e inválidos, e textos arbitrários (incluindo JSON bem formado com campos errados e texto não JSON).
 - O gerador pseudoaleatório do jogo é injetado com semente, para reproduzir falhas.
-- O teste de round trip (Property 28) usa `ProgressData` com saldos e níveis nos limites (zero, máximo) e `highScore` grande.
+- O teste de round trip (Property 28) usa `ProgressData` com saldos nos limites (zero, grande) e listas de liberados vazias e completas e `highScore` grande.
 
 ### Testes unitários (exemplos e bordas)
 
-- Estados de tela: início da onda 1 (5.1), fim de onda abre seletor (5.2), escolha inicia próxima onda (5.3), pausa, continuar e sair para o menu (14.2, 14.4, 14.5), menu principal com três opções (14.1).
-- Chefe: ao morrer, a onda termina, a moeda adicional é concedida e o seletor abre (8.4). Dois padrões de ataque existem (8.2).
-- Catálogos: três tamanhos de asteroide (3.1), pelo menos dois tipos de inimigo (7.1), pelo menos oito melhorias de partida (6.3), três tipos de power-up (9.6) e quatro melhorias permanentes (11.6).
-- Salvamento com armazenamento em memória: carregar no início (12.1), dados ausentes (12.2), gravar após compra com mock (11.5).
+- Estados de tela: escolha de modelo, mapa, entrada em nó, fim de nó abre recompensa e volta ao mapa, pausa, continuar e sair para o menu (14.2, 14.4, 14.5), menu principal com três opções (14.1).
+- Chefe: ao morrer, o nó é concluído e a moeda adicional é concedida (8.4). O chefe final termina a partida com vitória. Dois padrões de ataque existem (8.2).
+- Catálogos: três tamanhos de asteroide (3.1), pelo menos dois tipos de inimigo (7.1), pelo menos oito melhorias de partida, com uma em cada categoria e subcategorias de Ajuda (6.3, 22.2), três tipos de power-up (9.6), três modelos de nave (24.1) e três níveis de dificuldade (19.1).
+- Salvamento com armazenamento em memória: carregar no início (12.1), dados ausentes (12.2), gravar após compra na loja permanente com mock (11.5).
 - Áudio com mock: eventos de disparo, explosão e dano acionam o efeito sonoro correto (15.1 a 15.3).
 - HUD: o `ViewModel` gerado no mesmo quadro reflete mudanças de pontuação e vida (13.2, 13.3).
 

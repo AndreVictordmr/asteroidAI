@@ -12,12 +12,16 @@ src/
       physics.js         stepShip
       collision.js       detectCollisions e resolveCollisions
       asteroids.js       splitAsteroid
-      waves.js           WaveGenerator
+      waves.js           WaveGenerator por nó e DifficultySpec
       enemies.js         stepEnemy e stepBoss
-      upgrades.js        melhorias de partida e rollOptions
+      build.js           catálogo de melhorias, computeStats, recompensa de combate e loja da partida
+      models.js          modelos de nave e limites de atributo
+      map.js             MapGenerator e nextNodes
+      run.js             RunFlow: startRun, enterNode, completeNode
+      events.js          eventos do mapa
       powerups.js        maybeDrop, applyPowerUp, tickPowerUps
-      scoring.js         pointsFor, runCurrency, finishRun
-      shop.js            purchase e cost
+      scoring.js         pointsFor, nodeCoins, maybeCoinDrop, finishRun
+      shop.js            loja permanente: purchase de melhorias e modelos
       progress.js        printProgress e parseProgress
       simulation.js      step
     app/                 aplicação

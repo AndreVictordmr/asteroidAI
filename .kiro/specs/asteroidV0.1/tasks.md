@@ -4,6 +4,8 @@
 
 Implementação em JavaScript puro com Vite, começando pelo núcleo puro (testável com fast-check) e ligando os adaptadores no fim. Cada tarefa cita os requisitos e as propriedades do `design.md`. Estrutura de pastas em `.kiro/steering/structure.md`.
 
+A partida é uma corrida por um mapa de nós (combate, evento, loja, mini chefe e chefe). A build vem de recompensas de combate, eventos e da loja do mapa. A loja permanente libera melhorias e modelos de nave.
+
 ## Tarefas
 
 - [x] 1. Preparar o projeto
@@ -17,6 +19,10 @@ Implementação em JavaScript puro com Vite, começando pelo núcleo puro (test�
     - _Requisitos: 1.1, 1.2, 1.3, 1.4, 1.5_
   - [x] 2.2 Testes de propriedade: Properties 1, 2, 3 e 4
     - _Requisitos: 1.1 a 1.5, 2.5, 3.5_
+  - [ ] 2.3 Acrescentar o Impulso ao `stepShip` (`dash` na entrada, `dashTimer`, `dashCooldown`, `dashDir`; campos ausentes valem zero) e os valores em `GameConfig`
+    - _Requisitos: 17.1, 17.2, 17.3, 17.4_
+  - [ ] 2.4 Testes de propriedade: Property 33
+    - _Requisitos: 17.1, 17.2, 17.3_
 
 - [ ] 3. Disparo e projéteis
   - [ ] 3.1 Implementar disparo com recarga e remoção por alcance
@@ -27,68 +33,94 @@ Implementação em JavaScript puro com Vite, começando pelo núcleo puro (test�
 - [ ] 4. Asteroides, colisões e dano
   - [ ] 4.1 Implementar `splitAsteroid`
     - _Requisitos: 3.1, 3.2, 3.3_
-  - [ ] 4.2 Implementar `detectCollisions` e `resolveCollisions` (círculos, com wrap), dano, invulnerabilidade de 1,5 s e fim de partida
-    - _Requisitos: 2.3, 3.4, 4.1, 4.2, 4.3, 4.4_
-  - [ ] 4.3 Testes de propriedade: Properties 6, 8, 9, 10, 11 e 12
-    - _Requisitos: 2.3, 3.2, 3.3, 3.4, 4.1 a 4.4_
+  - [ ] 4.2 Implementar `detectCollisions` e `resolveCollisions` (círculos, com wrap), dano, invulnerabilidade de 1,5 s e fim de partida. Incluir rebatida de projétil (`bouncesLeft`) quando o valor for maior que zero
+    - _Requisitos: 2.3, 3.4, 4.1, 4.2, 4.3, 4.4, 6.15_
+  - [ ] 4.3 Testes de propriedade: Properties 6, 8, 9, 11 e 12
+    - _Requisitos: 2.3, 3.2, 3.3, 3.4, 4.2 a 4.4_
 
 - [ ] 5. Checkpoint: rodar `npm test` e confirmar que tudo passa. Dúvidas, perguntar ao autor.
 
 - [ ] 6. Ondas, inimigos e chefe
-  - [ ] 6.1 Implementar `WaveGenerator` (`generate` e `difficulty`), distância mínima de spawn, `minWave` por inimigo e chefe a cada cinco ondas
-    - _Requisitos: 5.1, 5.4, 5.5, 7.4, 8.1_
-  - [ ] 6.2 Implementar `stepEnemy` (caçador e atirador) e `stepBoss` (leque e anel)
-    - _Requisitos: 7.1, 7.2, 7.3, 8.2_
+  - [ ] 6.1 Implementar `WaveGenerator` (`generate` e `difficultySpec` com três níveis, de uma a cinco ondas por nó) e distância mínima de spawn
+    - _Requisitos: 5.1 a 5.5, 7.4, 19.1, 19.2_
+  - [ ] 6.2 Implementar `stepEnemy` (caçador e atirador) e `stepBoss` (leque e anel, perfis `miniBoss` e `boss`)
+    - _Requisitos: 7.1, 7.2, 7.3, 8.1, 8.2_
   - [ ] 6.3 Testes de propriedade: Properties 13, 14, 19 e 20
-    - _Requisitos: 5.4, 5.5, 7.2, 7.4, 8.1_
+    - _Requisitos: 5.4, 5.5, 7.2, 7.4, 8.1, 19.2_
 
-- [ ] 7. Melhorias de partida e power-ups
-  - [ ] 7.1 Implementar catálogo de oito melhorias, `rollOptions` e `applyUpgrade`
-    - _Requisitos: 6.1 a 6.6_
-  - [ ] 7.2 Implementar `maybeDrop`, `applyPowerUp` (escudo, disparo rápido, cura) e `tickPowerUps`
+- [ ] 7. Modelos de nave e build
+  - [ ] 7.1 Implementar `ShipModels` (três modelos, limites por atributo) e a criação da nave a partir do modelo
+    - _Requisitos: 4.1, 24.1, 24.2, 24.3, 24.5_
+  - [ ] 7.2 Implementar `computeStats`, `isComplete`, `addOrEvolve`, `removeUpgrade` e o catálogo inicial (pelo menos oito itens, um por categoria, adjetivo de rebatida e subcategorias de Ajuda)
+    - _Requisitos: 6.3, 6.4, 6.5, 6.8 a 6.15, 22.1 a 22.4_
+  - [ ] 7.3 Implementar drones (seguem a nave e atiram em alvos no alcance)
+    - _Requisitos: 22.2, 22.5_
+  - [ ] 7.4 Implementar o escudo de impacto (recarga, adjetivos refletor e de dano) na resolução de colisões
+    - _Requisitos: 22.6 a 22.10_
+  - [ ] 7.5 Testes de propriedade: Properties 10, 16, 17, 39, 40 e 41
+    - _Requisitos: 4.1, 6.4, 6.6, 6.11, 6.12, 22.5 a 22.10, 24.1 a 24.5_
+
+- [ ] 8. Power-ups temporários
+  - [ ] 8.1 Implementar `maybeDrop`, `applyPowerUp` (escudo, disparo rápido, cura) e `tickPowerUps`
     - _Requisitos: 9.1 a 9.6_
-  - [ ] 7.3 Testes de propriedade: Properties 15, 16, 17, 21, 22 e 23
-    - _Requisitos: 6.1, 6.2, 6.4, 6.5, 6.6, 9.1, 9.2, 9.4, 9.5_
+  - [ ] 8.2 Testes de propriedade: Properties 21, 22 e 23
+    - _Requisitos: 9.1, 9.2, 9.4, 9.5_
 
-- [ ] 8. Pontuação, moeda e loja
-  - [ ] 8.1 Implementar `pointsFor`, `runCurrency`, `finishRun`, `purchase` e `cost`, com quatro melhorias permanentes
-    - _Requisitos: 10.1, 10.2, 10.4, 11.1 a 11.6_
-  - [ ] 8.2 Testes de propriedade: Properties 24, 25, 26 e 27
-    - _Requisitos: 10.1, 10.2, 10.4, 11.2, 11.3, 11.4_
+- [ ] 9. Mapa, corrida, recompensas, eventos e loja da partida
+  - [ ] 9.1 Implementar `generateMap` e `nextNodes` (camadas em losango, camadas fixas de loja e mini chefe)
+    - _Requisitos: 18.1 a 18.6_
+  - [ ] 9.2 Implementar `RunFlow`: `startRun`, `enterNode`, `completeNode`
+    - _Requisitos: 5.2, 5.3, 8.4, 18.2_
+  - [ ] 9.3 Implementar `rollCombatReward`
+    - _Requisitos: 23.1 a 23.6_
+  - [ ] 9.4 Implementar `rollStock`, `buyFromStock`, `rerollCost` e `reroll`
+    - _Requisitos: 21.1 a 21.6_
+  - [ ] 9.5 Implementar `rollEvent` e `applyEventOption`, com catálogo de eventos em configuração (vazio é válido)
+    - _Requisitos: 20.1 a 20.5_
+  - [ ] 9.6 Testes de propriedade: Properties 15, 34, 35, 36, 37 e 38
+    - _Requisitos: 6.5, 18.1 a 18.5, 20.1 a 20.5, 21.1 a 21.6, 23.1 a 23.6_
 
-- [ ] 9. Salvamento
-  - [ ] 9.1 Implementar `printProgress`, `parseProgress` (erro com `field`), `SaveSystem` e o adaptador de `localStorage`
+- [ ] 10. Pontuação, moeda e loja permanente
+  - [ ] 10.1 Implementar `pointsFor`, `nodeCoins`, `maybeCoinDrop`, `finishRun` e `purchase` (melhorias e modelos)
+    - _Requisitos: 10.1 a 10.5, 11.1 a 11.8_
+  - [ ] 10.2 Testes de propriedade: Properties 24, 25, 26 e 27
+    - _Requisitos: 10.1, 10.2, 10.3, 10.5, 11.2, 11.3, 11.4, 19.3_
+
+- [ ] 11. Salvamento
+  - [ ] 11.1 Implementar `printProgress`, `parseProgress` (versão 2, erro com `field`), `SaveSystem` e o adaptador de `localStorage`
     - _Requisitos: 12.1 a 12.8_
-  - [ ] 9.2 Testes de propriedade: Properties 28, 29 e 30
+  - [ ] 11.2 Testes de propriedade: Properties 28, 29 e 30
     - _Requisitos: 12.3, 12.4 a 12.8_
 
-- [ ] 10. Simulação e laço de jogo
-  - [ ] 10.1 Implementar `Simulation.step` na ordem definida no design e emitir `GameEvent`
-    - _Requisitos: 2.1 a 4.4, 5.2, 8.4_
-  - [ ] 10.2 Implementar `GameLoop` com passo fixo de 1/120 s, acumulador limitado e máquina de telas (menu, partida, pausa, seletor, resumo, loja)
-    - _Requisitos: 5.2, 5.3, 14.1 a 14.5, 16.2, 16.3_
-  - [ ] 10.3 Testes de propriedade: Properties 31 e 32. Testes unitários das transições de tela e do chefe (8.4)
+- [ ] 12. Simulação e laço de jogo
+  - [ ] 12.1 Implementar `Simulation.step` na ordem definida no design, com impulso, drones e fim de nó, e emitir `GameEvent`
+    - _Requisitos: 2.1 a 4.4, 5.2, 5.3, 8.4, 17.1_
+  - [ ] 12.2 Implementar `GameLoop` com passo fixo de 1/120 s, acumulador limitado e máquina de telas (menu, escolha de modelo, mapa, combate, recompensa, evento, loja da partida, pausa, resumo, loja permanente)
+    - _Requisitos: 5.2, 5.3, 14.1 a 14.5, 16.2, 16.3, 18.2_
+  - [ ] 12.3 Testes de propriedade: Properties 31 e 32. Testes unitários das transições de tela e do chefe (8.4)
     - _Requisitos: 14.3, 16.3_
 
-- [ ] 11. Checkpoint: rodar `npm test` e confirmar que tudo passa.
+- [ ] 13. Checkpoint: rodar `npm test` e confirmar que tudo passa.
 
-- [ ] 12. Adaptadores e interface
-  - [ ] 12.1 Entrada de teclado, `Renderer` Canvas 2D, efeitos de partículas e piscar na invulnerabilidade
-    - _Requisitos: 4.5, 15.2, 15.3_
-  - [ ] 12.2 `buildHud`, `formatUpgradeOption`, `formatShopEntry` e `formatSummary`; telas de seletor, loja e resumo
-    - _Requisitos: 5.6, 6.7, 8.3, 9.3, 10.3, 11.1, 13.1 a 13.3_
-  - [ ] 12.3 Testes de propriedade: Property 18. Testes unitários do HUD
-    - _Requisitos: 6.7, 10.3, 11.1, 13.1_
-  - [ ] 12.4 `AudioPlayer` com Web Audio, controle de volume no menu e música em repetição
+- [ ] 14. Adaptadores e interface
+  - [ ] 14.1 Entrada de teclado (inclui tecla de impulso), `Renderer` Canvas 2D, efeitos de partículas e piscar na invulnerabilidade
+    - _Requisitos: 4.5, 15.2, 15.3, 17.1_
+  - [ ] 14.2 `buildHud`, `formatUpgradeOption`, `formatShopEntry` e `formatSummary`; telas de mapa, escolha de modelo, recompensa, evento, loja da partida, loja permanente e resumo
+    - _Requisitos: 5.6, 6.7, 8.3, 9.3, 10.4, 11.1, 13.1 a 13.3, 18.6_
+  - [ ] 14.3 Testes de propriedade: Property 18. Testes unitários do HUD
+    - _Requisitos: 6.7, 10.4, 11.1, 13.1_
+  - [ ] 14.4 `AudioPlayer` com Web Audio, controle de volume no menu e música em repetição
     - _Requisitos: 15.1, 15.4, 15.5_
 
-- [ ] 13. Verificação final
+- [ ] 15. Verificação final
   - Teste de carga com 100 entidades (16.1) e teste de latência de entrada (16.2).
-  - Teste manual no navegador: invulnerabilidade, barra do chefe, tempo dos power-ups, volume, persistência após recarregar a página.
+  - Teste manual no navegador: invulnerabilidade, barra do chefe, tempo dos power-ups, impulso, mapa, loja do mapa, volume, persistência após recarregar a página.
   - Rodar `npm test` e `npm run build`.
-  - _Requisitos: 4.5, 8.3, 9.3, 15.4, 15.5, 16.1, 16.2_
+  - _Requisitos: 4.5, 8.3, 9.3, 15.4, 15.5, 16.1, 16.2, 17.1_
 
 ## Notas
 
 - Os testes de propriedade usam fast-check com no mínimo 100 execuções e o comentário `Feature: asteroidV0.1, Property N: ...`.
 - Valores numéricos de balanceamento são iniciais e ajustáveis em `GameConfig`.
+- Escudo é subcategoria de Ajuda (22.6). O catálogo de eventos fica vazio até o autor definir.
+- Novos arquivos do núcleo: `core/models.js`, `core/build.js`, `core/map.js`, `core/run.js`, `core/events.js`. `core/upgrades.js` e `core/shop.js` do `structure.md` passam a ser `core/build.js` e `core/shop.js` (loja permanente).
