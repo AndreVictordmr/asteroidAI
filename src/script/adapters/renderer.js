@@ -22,7 +22,7 @@
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {import('../core/config.js').GameConfig} cfg
- * @returns {{ render: (view: View) => void }}
+ * @returns {{ render: (view: View) => void, renderMenu: (menu: import('../app/menus.js').MenuView, selected: number) => void }}
  */
 export function createRenderer(canvas, cfg) {
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'))
@@ -96,17 +96,60 @@ export function createRenderer(canvas, cfg) {
     }
   }
 
-  /** @param {GameState} state */
-  function drawProjectiles(state) {
-    for (const p of state.projectiles) {
-      const sphere = (p.blastDamage ?? 0) > 0
-      ctx.fillStyle = p.owner === 'enemy' ? '#f55' : sphere ? '#f6f' : '#ff6'
-      ctx.beginPath()
-      ctx.arc(p.pos.x, p.pos.y, p.owner === 'enemy' ? 3.5 : sphere ? 6 : 2.5, 0, Math.PI * 2)
-      ctx.fill()
-    }
+  /** Cor e forma de cada tipo de tiro da nave (aparência por modificação). */
+  const LOOKS = {
+    shot: { color: '#ff6', len: 9, w: 2.5 },
+    rapid: { color: '#fc4', len: 5, w: 1.5 },
+    multi: { color: '#f94', len: 8, w: 2.5 },
+    pierce: { color: '#9f6', len: 14, w: 2 },
+    bounce: { color: '#6cf', len: 8, w: 3 },
   }
 
+  /** @param {GameState} state */
+  function drawProjectiles(state) {
+    ctx.lineCap = 'round'
+    for (const p of state.projectiles) {
+      const { x, y } = p.pos
+      if (p.owner === 'enemy') {
+        ctx.fillStyle = '#f55'
+        ctx.beginPath()
+        ctx.arc(x, y, 3.5, 0, Math.PI * 2)
+        ctx.fill()
+        continue
+      }
+      if (p.owner === 'drone') {
+        ctx.fillStyle = '#6f9'
+        ctx.beginPath()
+        ctx.arc(x, y, 3, 0, Math.PI * 2)
+        ctx.fill()
+        continue
+      }
+      if ((p.blastDamage ?? 0) > 0) {
+        // Esfera: miolo cheio com anel do raio da explosão.
+        ctx.fillStyle = '#f6f'
+        ctx.beginPath()
+        ctx.arc(x, y, 6, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.strokeStyle = 'rgba(255, 102, 255, 0.4)'
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.arc(x, y, 11, 0, Math.PI * 2)
+        ctx.stroke()
+        continue
+      }
+      // Demais tiros: traço na direção do movimento.
+      const look = LOOKS[/** @type {keyof typeof LOOKS} */ (p.look ?? 'shot')] ?? LOOKS.shot
+      const speed = Math.hypot(p.vel.x, p.vel.y) || 1
+      const dx = (p.vel.x / speed) * look.len
+      const dy = (p.vel.y / speed) * look.len
+      ctx.strokeStyle = look.color
+      ctx.lineWidth = look.w
+      ctx.beginPath()
+      ctx.moveTo(x - dx, y - dy)
+      ctx.lineTo(x, y)
+      ctx.stroke()
+    }
+  }
   /** @param {GameState} state */
   function drawEnemies(state) {
     ctx.lineWidth = 2
@@ -253,6 +296,26 @@ export function createRenderer(canvas, cfg) {
   }
 
   return {
+    /** Telas que não são o combate: título, linhas e opções, com a selecionada destacada. */
+    renderMenu(menu, selected) {
+      ctx.fillStyle = '#05050f'
+      ctx.fillRect(0, 0, width, height)
+      ctx.textAlign = 'center'
+      ctx.fillStyle = '#fff'
+      ctx.font = '36px monospace'
+      ctx.fillText(menu.title, width / 2, 90)
+      ctx.font = '16px monospace'
+      ctx.fillStyle = '#9ab'
+      menu.lines.forEach((t, i) => ctx.fillText(t, width / 2, 140 + i * 24))
+      const top = 140 + menu.lines.length * 24 + 30
+      menu.options.forEach((o, i) => {
+        ctx.fillStyle = o.disabled ? '#556' : i === selected ? '#ff6' : '#cde'
+        ctx.fillText(`${i === selected ? '> ' : '  '}${o.label}`, width / 2, top + i * 28)
+      })
+      ctx.fillStyle = '#667'
+      ctx.font = '13px monospace'
+      ctx.fillText('setas: escolher   Enter: confirmar   Esc: voltar', width / 2, height - 20)
+    },
     render(view) {
       ctx.fillStyle = '#05050f'
       ctx.fillRect(0, 0, width, height)

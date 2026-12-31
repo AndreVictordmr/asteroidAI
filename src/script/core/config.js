@@ -249,7 +249,7 @@ const STANDARD_LIMITS = {
  * @typedef {Object} GameConfig
  * @property {{ fixedStep: number, maxFrameTime: number }} time
  * @property {{ width: number, height: number }} arena
- * @property {{ startHp: number, radius: number, multiShotSpread: number, invulnerableDuration: number, stats: ShipStats }} ship
+ * @property {{ startHp: number, radius: number, multiShotSpread: number, rapidFireInterval: number, invulnerableDuration: number, stats: ShipStats }} ship
  * @property {Record<'large' | 'medium' | 'small', { radius: number, hp: number, speedMin: number, speedMax: number, splitCount: number }> & { splitAngle: { min: number, max: number }, splitImpulse: number }} asteroids
  * @property {Record<string, number>} score Pontos por tamanho de asteroide ou tipo de inimigo.
  * @property {{ projectileRadius: number, asteroidDamage: number, enemyProjectileDamage: number, enemyContactDamage: number }} collision
@@ -286,6 +286,7 @@ export const GameConfig = deepFreeze({
     radius: 12,
     // Ângulo total (rad) em que se abrem os projéteis de um disparo múltiplo.
     multiShotSpread: 0.3,
+    rapidFireInterval: 0.12,
     // Requisito 4.3: invulnerabilidade de 1,5 s após sofrer dano.
     invulnerableDuration: 1.5,
     stats: STANDARD_STATS,

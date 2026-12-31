@@ -105,7 +105,7 @@ Fazer nesta ordem e só passar à próxima quando a anterior estiver fechada. De
   - [x] 12.1 Implementar `Simulation.step` na ordem definida no design, com impulso, drones e fim de nó, e emitir `GameEvent`
     - Feito: step em core/simulation.js (combate, fim de onda com waves.clearDelay, fim de nó, eventos shot e dash). Drop de moeda (maybeCoinDrop) feito na 10.1.
     - _Requisitos: 2.1 a 4.4, 5.2, 5.3, 8.4, 17.1_
-  - [ ] 12.2 Implementar `GameLoop` com passo fixo de 1/120 s, acumulador limitado e máquina de telas conforme o esquema docs/referencias/telas.png (ver 14.8), além de escolha de modelo, recompensa, evento, loja da partida, pausa, resumo e loja permanente
+  - [x] 12.2 Implementar `GameLoop` com passo fixo de 1/120 s, acumulador limitado e máquina de telas conforme o esquema docs/referencias/telas.png (ver 14.8), além de escolha de modelo, recompensa, evento, loja da partida, pausa, resumo e loja permanente
     - _Requisitos: 5.2, 5.3, 14.1 a 14.5, 16.2, 16.3, 18.2_
   - [x] 12.3 Testes de propriedade: Properties 31 e 32. Testes unitários das transições de tela e do chefe (8.4)
     - _Requisitos: 14.3, 16.3_

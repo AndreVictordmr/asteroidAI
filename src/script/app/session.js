@@ -155,6 +155,13 @@ export function createSession({ cfg = GameConfig, rng, save, seed = () => 1 }) {
       return machine.send('done')
     },
 
+    /** Pausa: desiste da corrida e vai ao resumo. */
+    giveUp() {
+      if (machine.screen !== 'pause') return false
+      endRun(false)
+      return true
+    },
+
     /** Resumo visto: volta ao menu. */
     closeSummary() {
       if (machine.screen !== 'summary') return false
@@ -175,3 +182,5 @@ export function createSession({ cfg = GameConfig, rng, save, seed = () => 1 }) {
     },
   }
 }
+
+/** @typedef {ReturnType<typeof createSession>} Session */

@@ -32,7 +32,8 @@ src/
       screens.js         máquina de estados das telas
       save.js            SaveSystem
       settings.js        configuração de jogo: detectInput, fitScale, parseSettings
-      preview.js         TEMPORÁRIO: sessão da prévia (nave, asteroides, reinício). Sai com as tarefas 6, 7, 9 e 12
+      session.js         sessão: liga telas, núcleo e salvamento
+      menus.js           modelo de cada tela que não é combate (título, linhas, opções)
     adapters/            bordas com o navegador
       input.js           teclado
       renderer.js        Canvas 2D, HUD

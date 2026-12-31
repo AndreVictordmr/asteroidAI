@@ -124,6 +124,7 @@ export function stepShip(ship, input, cfg, dt) {
  * @property {number} [blastDamage] Esfera: dano em area ao acertar um alvo (22.3). Ausente vale 0 (tiro comum).
  * @property {number} [blastRadius] Esfera: raio da explosao (px). Ausente vale 0.
  * @property {'ship' | 'enemy' | 'drone'} owner
+ * @property {'shot' | 'rapid' | 'sphere' | 'bounce' | 'pierce' | 'multi'} [look] Aparência do tiro da nave (só desenho): ausente vale 'shot'.
  */
 
 /**
@@ -134,7 +135,7 @@ export function stepShip(ship, input, cfg, dt) {
  * @template {Ship & { fireCooldown?: number }} S
  * @param {S} ship
  * @param {ShipInput} input
- * @param {{ ship: { radius: number, multiShotSpread: number } }} cfg
+ * @param {{ ship: { radius: number, multiShotSpread: number, rapidFireInterval: number } }} cfg
  * @param {number} dt
  * @returns {{ ship: S, projectiles: Projectile[] }}
  */
@@ -166,6 +167,14 @@ export function fireShip(ship, input, cfg, dt) {
   const blastDamage = stats.projectileBlastDamage ?? 0
   // Esfera: explode ao acertar, nao atravessa nem rebate.
   const sphere = blastDamage > 0 ? { blastDamage, blastRadius: stats.projectileBlastRadius ?? 0 } : {}
+  // Aparência por modificação (só desenho): esfera, metralhadora, rebatedor, perfurante, múltiplo.
+  const look =
+    blastDamage > 0 ? 'sphere'
+    : stats.fireInterval <= cfg.ship.rapidFireInterval ? 'rapid'
+    : (stats.projectileBounces ?? 0) > 0 ? 'bounce'
+    : stats.piercing > 0 ? 'pierce'
+    : count > 1 ? 'multi'
+    : 'shot'
   const projectiles = []
   for (let i = 0; i < count; i++) {
     const offset = count > 1 ? (i / (count - 1) - 0.5) * spread : 0
@@ -180,6 +189,7 @@ export function fireShip(ship, input, cfg, dt) {
       piercingLeft: blastDamage > 0 ? 0 : stats.piercing,
       bouncesLeft: blastDamage > 0 ? 0 : (stats.projectileBounces ?? 0),
       owner: /** @type {const} */ ('ship'),
+      look,
       ...sphere,
     })
   }
